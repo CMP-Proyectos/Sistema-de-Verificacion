@@ -3,24 +3,11 @@ import { MapCanvas } from "../components/MapCanvas";
 import { styles } from "../../../theme/styles";
 import type { UseMapFlowResult } from "../../../hooks/flow/useMapFlow";
 import { isCuadroTexto } from "../../../utils/activity";
-
-type Option = {
-  value: string;
-  label: string;
-};
+import { FilterSelect } from "../components/FilterSelect";
 
 type Props = {
   isOnline: boolean;
   map: UseMapFlowResult;
-};
-
-type FilterSelectProps = {
-  label: string;
-  value: string;
-  options: Option[];
-  onChange: (value: string) => void;
-  placeholder: string;
-  disabled?: boolean;
 };
 
 const toggleButtonStyle = (isActive: boolean): React.CSSProperties => ({
@@ -34,36 +21,6 @@ const toggleButtonStyle = (isActive: boolean): React.CSSProperties => ({
   fontWeight: "600",
   cursor: "pointer",
 });
-
-const FilterSelect = ({
-  label,
-  value,
-  options,
-  onChange,
-  placeholder,
-  disabled = false,
-}: FilterSelectProps) => (
-  <div>
-    <label style={styles.label}>{label}</label>
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      disabled={disabled}
-      style={{
-        ...styles.selects,
-        opacity: disabled ? 0.6 : 1,
-        cursor: disabled ? "not-allowed" : "pointer",
-      }}
-    >
-      <option value="">{placeholder}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  </div>
-);
 
 const buildRecordMeta = (label: string, value: string | null | undefined) => (
   <div
@@ -337,6 +294,24 @@ export const MapScreen = ({ isOnline, map }: Props) => {
               Recargar mapa global
             </button>
           )}
+
+          {map.selectedLocalityId && (
+            <button
+              type="button"
+              onClick={map.toggle3DMode}
+              disabled={map.isChecking3D}
+              style={{
+                ...styles.btnSecondary,
+                width: "auto",
+                margin: 0,
+                ...(map.is3DMode
+                  ? { backgroundColor: "#003366", color: "#FFFFFF", border: "1px solid #003366" }
+                  : {}),
+              }}
+            >
+              {map.isChecking3D ? "Verificando..." : map.is3DMode ? "Volver al mapa plano" : "Ver Mapa 3D"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -347,7 +322,9 @@ export const MapScreen = ({ isOnline, map }: Props) => {
               {map.mode === "mine" ? "Registros del usuario autenticado" : "Registros visibles del proyecto"}
             </div>
             <div style={{ fontSize: "12px", color: "#64748B", marginTop: "4px" }}>
-              Zoom, paneo y seleccion de marcadores habilitados.
+              {map.is3DMode
+                ? "Vista 3D activa. Rotación, inclinación y zoom habilitados."
+                : "Zoom, paneo y seleccion de marcadores habilitados."}
             </div>
           </div>
 
@@ -364,6 +341,7 @@ export const MapScreen = ({ isOnline, map }: Props) => {
             }}
           >
             {map.mode === "mine" ? "Personal" : "Global"}
+            {map.is3DMode && " · 3D"}
           </div>
         </div>
 
@@ -383,6 +361,9 @@ export const MapScreen = ({ isOnline, map }: Props) => {
             selectedRecord={map.selectedRecord}
             onSelectRecord={(recordId) => map.setSelectedRecordId(recordId)}
             emptyMessage={emptyMessage}
+            is3DMode={map.is3DMode}
+            terrainTilesUrl={map.terrainTilesUrl}
+            terrainBounds={map.terrainBounds}
           />
         </div>
 

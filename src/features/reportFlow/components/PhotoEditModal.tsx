@@ -1,23 +1,25 @@
-import React, { useRef } from 'react';
-import { styles } from '../../../theme/styles';
-import { normalizeText } from "../../../utils/activity";
+import React, { useRef } from "react";
+import { styles } from "../../../theme/styles";
+import { isCuadroTexto, getOpcionesSeleccion } from "../../../utils/activity";
+import { ActivityDynamicFields } from "./ActivityDynamicFields";
 
 interface Props {
   open: boolean;
   previewUrl: string;
   comment: string;
-  latitud : number | null;
-  longitud : number | null;
+  latitud: number | null;
+  longitud: number | null;
   Actividad: string;
   Grupo: string;
   especificacion: string;
   onLatitudChange: (val: number | null) => void;
   onLongitudChange: (val: number | null) => void;
-  onEspecificacionChange: (val: string) =>void;
+  onEspecificacionChange: (val: string) => void;
   onCommentChange: (val: string) => void;
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onClose: () => void;
   onSave: () => void;
+  isSaving?: boolean;
 }
 
 export const PhotoEditModal = ({
@@ -36,75 +38,34 @@ export const PhotoEditModal = ({
   onFileSelect,
   onClose,
   onSave,
+  isSaving = false,
 }: Props) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isCuadroTexto = (
-    Nombre_Actividad: string,
-    Grupo: string
-  ) => {
-    const grupo = normalizeText(Grupo);
-    const nombre = normalizeText(Nombre_Actividad);
-
-    return (
-      nombre.includes("instalacion de pat") ||
-      grupo.includes("conductores") ||
-      grupo.includes("acometida")
-    );
-  };
-
-  const getOpcionesSeleccion = (
-    Nombre_Actividad: string,
-    Grupo: string
-  ) => {
-    const grupo = normalizeText(Grupo);
-    const nombre = normalizeText(Nombre_Actividad);
-
-    // Caso 1: Armados
-    if (grupo.includes("armados")) {
-      return [
-        { value: "tiene_alargador", label: "Tiene alargador" },
-        { value: "no_tiene_alargador", label: "No tiene alargador" } 
-      ];
-    }
-
-    // Caso 2: PAT
-    if (nombre.includes("relleno y compactacion de pat")) {
-      return [
-        { value: "sin_cemento", label: "Sin cemento conductivo" },
-        { value: "con_cemento", label: "Con cemento conductivo" }
-      ];
-    }
-    // Si no cumple ninguna, no hay selección
-    return null; 
-  };
-
-  const isPatActivity = isCuadroTexto(Actividad, Grupo);
-  const isSeleccion = getOpcionesSeleccion(Actividad, Grupo);
+  const isPatActivity = isCuadroTexto({ Nombre_Actividad: Actividad, Grupo });
+  const isSeleccion = getOpcionesSeleccion({ Nombre_Actividad: Actividad, Grupo });
 
   if (!open) return null;
 
   return (
-
     <div style={styles.modalOverlay}>
-      <div 
-        style={{ 
-          ...styles.modalCard, 
-          maxHeight: '90vh',
-          overflowY: 'auto'
+      <div
+        style={{
+          ...styles.modalCard,
+          maxHeight: "90vh",
+          overflowY: "auto",
         }}
       >
-      <div style={styles.modalCard}>
         <h3 style={styles.heading}>Editar Registro</h3>
 
         {previewUrl && (
           <img
             src={previewUrl}
             style={{
-              width: '100%',
-              borderRadius: '4px',
-              marginBottom: '12px',
-              border: '1px solid #CBD5E1',
+              width: "100%",
+              borderRadius: "4px",
+              marginBottom: "12px",
+              border: "1px solid #CBD5E1",
             }}
             alt="Preview"
           />
@@ -112,7 +73,14 @@ export const PhotoEditModal = ({
 
         <button
           onClick={() => fileInputRef.current?.click()}
-          style={{ ...styles.btnSecondary, width: '100%', marginBottom: '16px' }}
+          disabled={isSaving}
+          style={{
+            ...styles.btnSecondary,
+            width: "100%",
+            marginBottom: "16px",
+            opacity: isSaving ? 0.6 : 1,
+            cursor: isSaving ? "not-allowed" : "pointer",
+          }}
         >
           Cambiar Foto
         </button>
@@ -121,7 +89,7 @@ export const PhotoEditModal = ({
           ref={fileInputRef}
           type="file"
           onChange={onFileSelect}
-          style={{ display: 'none' }}
+          style={{ display: "none" }}
           accept="image/*"
         />
 
@@ -156,49 +124,41 @@ export const PhotoEditModal = ({
           style={styles.input}
         />
 
-          {isPatActivity && (
-            <div style={{ marginTop: "14px" }}>
-              <label style={styles.label}>Resistividad</label>           
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                value={especificacion}
-                onChange={(e) => onEspecificacionChange(e.target.value)}
-                style={styles.input}
-              />
-            </div>
-          )}
+        <ActivityDynamicFields
+          isPatActivity={isPatActivity}
+          isSeleccion={isSeleccion}
+          value={especificacion}
+          onChange={onEspecificacionChange}
+        />
 
-          {isSeleccion && Array.isArray(isSeleccion) && (
-            <div style={{ marginTop: "14px" }}>
-              <select
-                value={especificacion}
-                onChange={(e) => onEspecificacionChange(e.target.value)}
-                style={styles.input}
-              >
-                <option value="" disabled>
-                  Seleccione una opción
-                </option>
-                {isSeleccion.map((opcion) => (
-                  <option key={opcion.value} value={opcion.value}>
-                    {opcion.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-        <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-          <button onClick={onClose} style={{ ...styles.btnSecondary, width: '50%' }}>
+        <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
+          <button
+            onClick={onClose}
+            disabled={isSaving}
+            style={{
+              ...styles.btnSecondary,
+              width: "50%",
+              opacity: isSaving ? 0.6 : 1,
+              cursor: isSaving ? "not-allowed" : "pointer",
+            }}
+          >
             Cancelar
           </button>
-          <button onClick={onSave} style={{ ...styles.btnPrimary, width: '50%', marginTop: 0 }}>
-            Guardar
+          <button
+            onClick={onSave}
+            disabled={isSaving}
+            style={{
+              ...styles.btnPrimary,
+              width: "50%",
+              marginTop: 0,
+              opacity: isSaving ? 0.7 : 1,
+              cursor: isSaving ? "not-allowed" : "pointer",
+              backgroundColor: isSaving ? "#64748B" : styles.btnPrimary.backgroundColor,
+            }}
+          >
+            {isSaving ? "Guardando..." : "Guardar"}
           </button>
         </div>
-      </div>
       </div>
     </div>
   );

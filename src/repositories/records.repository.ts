@@ -42,8 +42,9 @@ export async function updateRecordInfo(recordId: number, updates: RecordUpdatePa
   if (error) throw error;
 }
 
-export async function updateCoordenadas(recordId: number, updates: UpdateCoordenadas): Promise<void> {
-  
+async function resolveVerificadaId(recordId: number, knownVerificadaId?: number | null): Promise<number> {
+  if (knownVerificadaId) return knownVerificadaId;
+
   const { data: registroData, error: fetchError } = await supabase
     .from("Registros")
     .select("ID_Verificada")
@@ -55,10 +56,20 @@ export async function updateCoordenadas(recordId: number, updates: UpdateCoorden
     throw new Error("No se encontró un ID_Verificada para este registro.");
   }
 
+  return registroData.ID_Verificada;
+}
+
+export async function updateCoordenadas(
+  recordId: number,
+  updates: UpdateCoordenadas,
+  knownVerificadaId?: number | null
+): Promise<void> {
+  const verificadaId = await resolveVerificadaId(recordId, knownVerificadaId);
+
   const { error: updateError } = await supabase
     .from("Actividad_Verificada")
     .update(updates)
-    .eq("ID_Verificada", registroData.ID_Verificada);
+    .eq("ID_Verificada", verificadaId);
 
   if (updateError) throw updateError;
 }
@@ -67,16 +78,36 @@ export async function updateRecordImageRelations(
   recordId: number,
   image: UploadedRecordImage
 ): Promise<void> {
-  await supabase
+  const { data: existingPrimary } = await supabase
     .from("Registro_Imagenes")
-    .update({
+    .select("ID_RegistroImagen")
+    .eq("ID_Registro", recordId)
+    .or("Es_Principal.eq.true,Orden.eq.1")
+    .limit(1);
+
+  if (existingPrimary && existingPrimary.length > 0) {
+    await supabase
+      .from("Registro_Imagenes")
+      .update({
+        URL_Archivo: image.publicUrl,
+        Ruta_Archivo: image.path,
+        Nombre_Archivo: image.fileName,
+        Bucket: image.bucket,
+        Es_Principal: true,
+        Orden: 1,
+      })
+      .eq("ID_RegistroImagen", existingPrimary[0].ID_RegistroImagen);
+  } else {
+    await supabase.from("Registro_Imagenes").insert({
+      ID_Registro: recordId,
       URL_Archivo: image.publicUrl,
       Ruta_Archivo: image.path,
       Nombre_Archivo: image.fileName,
       Bucket: image.bucket,
-    })
-    .eq("ID_Registro", recordId)
-    .eq("Es_Principal", true);
+      Es_Principal: true,
+      Orden: 1,
+    });
+  }
 }
 
 export async function uploadReplacementRecordImage(params: {
@@ -84,16 +115,20 @@ export async function uploadReplacementRecordImage(params: {
   currentImagePath?: string | null;
   replacementFile: File;
   masterBucket: string;
+  fileName?: string;
 }): Promise<UploadedRecordImage> {
   const bucketToUse = params.bucket || params.masterBucket;
   const folder = params.currentImagePath?.includes("/")
     ? params.currentImagePath.split("/").slice(0, -1).join("/")
     : "general";
-  const fileName = `edit_${Date.now()}.jpg`;
+  const fileExt = params.replacementFile.name.split(".").pop() || "jpg";
+  const fileName = params.fileName || `edit_${Date.now()}.${fileExt}`;
 
   const { data, error } = await supabase.storage
     .from(bucketToUse)
-    .upload(`${folder}/${fileName}`, params.replacementFile);
+    .upload(`${folder}/${fileName}`, params.replacementFile, {
+      upsert: true,
+    });
 
   if (error) throw error;
 
@@ -180,9 +215,9 @@ export async function updateRecordWithOptionalImage(
   const updates: RecordUpdatePayload = { Comentario: params.comment, Ohms: params.ohms };
   const coordenadas: UpdateCoordenadas = { Latitud: params.latitud, Longitud: params.longitud};
 
-  if (params.replacementFile && params.bucket) {
+  if (params.replacementFile) {
     const uploadedImage = await uploadReplacementRecordImage({
-      bucket: params.bucket,
+      bucket: params.bucket || params.masterBucket,
       currentImagePath: params.currentImagePath,
       replacementFile: params.replacementFile,
       masterBucket: params.masterBucket,
@@ -200,5 +235,5 @@ export async function updateRecordWithOptionalImage(
   }
 
   await updateRecordInfo(params.recordId, updates);
-  await updateCoordenadas(params.recordId, coordenadas);
+  await updateCoordenadas(params.recordId, coordenadas, params.checkedActivityId);
 }

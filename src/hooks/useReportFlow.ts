@@ -4,9 +4,9 @@ import {
   syncHistoryToLocal,
   isNetworkUnavailableError,
   joinProjectWithCode,
+  supabase,
 } from "../services/dataService";
 import { db } from "../services/db_local";
-import { supabase } from "../services/dataService";
 import {
   createPendingReportPayload,
   getPendingReports,
@@ -16,6 +16,7 @@ import {
 import { saveReportOnline } from "../repositories/reports.repository";
 import { Step, ToastState, ConfirmModalState } from "../features/reportFlow/types";
 import { isCuadroTexto, parseOhmsValue, getOpcionesSeleccion, requiereCoordenadas } from "../utils/activity";
+import { sanitizeName } from "../utils/text";
 
 import { useSessionFlow } from "./flow/useSessionFlow";
 import type { SessionUser } from "./flow/useSessionFlow";
@@ -28,7 +29,6 @@ import { useGalleryFlow } from "./flow/useGalleryFlow";
 
 const MASTER_BUCKET = "user-assets";
 const MAX_EVIDENCE_IMAGES = 5;
-const sanitizeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase();
 
 export function useReportFlow() {
   const [step, setStep] = useState<Step>("auth");
@@ -61,7 +61,6 @@ export function useReportFlow() {
     isOnline,
     sessionUserId: sessionUser?.id,
     projects: catalog.projects,
-    activities: catalog.activities,
     userRecords: records.userRecords,
     isLoadingUserRecords: records.isLoadingRecords,
     loadUserRecords,
@@ -72,7 +71,6 @@ export function useReportFlow() {
     projects: catalog.projects,
     activities: catalog.activities,
     userRecords: records.userRecords,
-    loadUserRecords,
     showToast,
   });
 
@@ -789,10 +787,11 @@ export function useReportFlow() {
     handleDownloadCSV: records.handleCreateCSV,
     isPhotoModalOpen: records.isPhotoModalOpen,
     openEditModal: records.openEditModal,
-    closeEditModal: () => records.setIsPhotoModalOpen(false),
+    closeEditModal: records.closeEditModal,
+    isSaving: records.isSaving,
     editLatitud: records.editLatitud, setEditLatitud: records.setEditLatitud, editLongitud : records.editLongitud, setEditLongitud: records.setEditLongitud, editEspecificacion: records.editEspecificacion, setEditEspecificacion: records.setEditEspecificacion,
     editActividad: records.Actividad, editGrupo: records.Grupo,
-    editComment: records.editComment, setEditComment: records.setEditComment, editPreviewUrl: records.editPreviewUrl, handleEditFileSelect: (e:any) => { if(e.target.files?.[0]) { records.setEditEvidenceFile(e.target.files[0]); records.setEditPreviewUrl(URL.createObjectURL(e.target.files[0])); } },
+    editComment: records.editComment, setEditComment: records.setEditComment, editPreviewUrl: records.editPreviewUrl, handleEditFileSelect: records.handleEditFileSelect,
     saveRecordEdits: records.saveRecordEdits,
     handleGoHome, goBack,
     previousRecord,

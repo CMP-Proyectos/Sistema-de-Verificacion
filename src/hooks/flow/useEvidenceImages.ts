@@ -77,7 +77,10 @@ export function useEvidenceImages(
     }));
 
     setEvidenceImages((current) => [...current, ...nextImages]);
-    void analyzeImage(nextImages[0].file);
+    const firstFile = nextImages[0].file;
+    if (firstFile.type.startsWith("image/")) {
+      void analyzeImage(firstFile);
+    }
     e.target.value = "";
   };
 

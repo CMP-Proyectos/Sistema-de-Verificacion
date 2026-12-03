@@ -12,6 +12,7 @@ export interface UserRecord {
   nombre_subestacion?: string | null;
   comentario: string | null;
   ruta_archivo: string | null;
+  nombre_archivo?: string | null;
   bucket: string | null;
   latitud: number | null;
   longitud: number | null;
@@ -23,12 +24,20 @@ export interface UserRecord {
   nombre_proyecto?: string | null;
   nombre_frente?: string | null;
   total_imagenes?: number;
+  imagenes?: UserRecordImage[];
   cantidad: number;
   ohms?: number | null | string;
   supervisor: number | null;
   especialista: number | null;
   correo: string | null;
 }
+
+export type UserRecordImage = {
+  url: string;
+  ruta: string;
+  nombre: string;
+  orden: number;
+};
 
 export type CreateRegistroPayload = {
   Nombre_Archivo: string;
@@ -66,6 +75,7 @@ export type RegistroRow = {
   Ohms: number | null;
   Supervisor: number | null;
   Especialista: number | null;
+  Nombre_Archivo?: string | null;
 };
 
 export type CheckedActivityRow = {
@@ -107,6 +117,7 @@ export type DeleteRecordParams = {
 
 export type UpdateRecordWithImageParams = {
   recordId: number;
+  checkedActivityId?: number | null;
   comment: string;
   latitud: number | null;
   longitud: number | null;

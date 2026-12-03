@@ -4,6 +4,7 @@ import {
   FrontRecord,
   LocalityRecord,
 } from "../../services/dataService";
+import { normalizeOptionalText, normalizeText, sortByLabel } from "../../utils/text";
 
 export type DetailWithActivity = DetailRecord & {
   activityName: string;
@@ -30,17 +31,9 @@ type CatalogHierarchyInput = {
   requireSubstationSelection?: boolean;
 };
 
-export const normalizeText = (value: string) => value.trim().toLowerCase();
+export const normalizeStructureName = (value: string | null | undefined) => value?.trim() || "";
 
-export const normalizeOptionalText = (value: string | null | undefined) => {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-};
-
-export const normalizeStructureName = (value: string) => value.trim();
-
-export const sortByLabel = (left: string, right: string) =>
-  left.localeCompare(right, "es", { sensitivity: "base" });
+export { normalizeText, normalizeOptionalText, sortByLabel };
 
 export const uniqueStrings = (values: (string | null | undefined)[]) =>
   Array.from(new Set(values.filter((value): value is string => Boolean(value)))).sort(sortByLabel);
@@ -95,9 +88,10 @@ export const buildCatalogHierarchySnapshot = ({
   });
 
   const items = uniqueStrings(scopedDetails.map((detail) => detail.activityItem));
-  const filteredItems = !normalizeText(itemSearch)
+  const normalizedItemSearch = normalizeText(itemSearch);
+  const filteredItems = !normalizedItemSearch
     ? items
-    : items.filter((item) => item.toLowerCase().includes(normalizeText(itemSearch)));
+    : items.filter((item) => normalizeText(item).includes(normalizedItemSearch));
 
   const detailsForSelectedItem = !selectedItem
     ? []
@@ -126,10 +120,11 @@ export const buildCatalogHierarchySnapshot = ({
         );
       });
 
-  const filteredLocalities = !normalizeText(localitySearch)
+  const normalizedLocalitySearch = normalizeText(localitySearch);
+  const filteredLocalities = !normalizedLocalitySearch
     ? localitiesForSelection
     : localitiesForSelection.filter((locality) =>
-        locality.Nombre_Localidad.toLowerCase().includes(normalizeText(localitySearch))
+        normalizeText(locality.Nombre_Localidad).includes(normalizedLocalitySearch)
       );
 
   const detailsForCurrentLocality = !selectedLocalityId
@@ -140,10 +135,11 @@ export const buildCatalogHierarchySnapshot = ({
     detailsForCurrentLocality.map((detail) => detail.Subestacion)
   );
 
-  const filteredSubstations = !normalizeText(substationSearch)
+  const normalizedSubstationSearch = normalizeText(substationSearch);
+  const filteredSubstations = !normalizedSubstationSearch
     ? substationsForCurrentSelection
     : substationsForCurrentSelection.filter((substation) =>
-        substation.toLowerCase().includes(normalizeText(substationSearch))
+        normalizeText(substation).includes(normalizedSubstationSearch)
       );
 
   const hasSubstationsForCurrentSelection = substationsForCurrentSelection.length > 0;
@@ -158,18 +154,20 @@ export const buildCatalogHierarchySnapshot = ({
   }
 
   const structures = uniqueStrings(detailsAfterSubstation.map((detail) => detail.Nombre_Detalle));
-  const filteredStructures = !normalizeText(detailSearch)
+  const normalizedDetailSearch = normalizeText(detailSearch);
+  const filteredStructures = !normalizedDetailSearch
     ? structures
-    : structures.filter((structure) => structure.toLowerCase().includes(normalizeText(detailSearch)));
+    : structures.filter((structure) => normalizeText(structure).includes(normalizedDetailSearch));
 
   const detailsForCurrentStructure = !selectedStructure
     ? []
     : detailsAfterSubstation.filter((detail) => detail.Nombre_Detalle === selectedStructure);
 
   const groups = uniqueStrings(detailsForCurrentStructure.map((detail) => detail.activityGroup));
-  const filteredGroups = !normalizeText(groupSearch)
+  const normalizedGroupSearch = normalizeText(groupSearch);
+  const filteredGroups = !normalizedGroupSearch
     ? groups
-    : groups.filter((group) => group.toLowerCase().includes(normalizeText(groupSearch)));
+    : groups.filter((group) => normalizeText(group).includes(normalizedGroupSearch));
 
   const filteredActivities = !selectedGroup
     ? []

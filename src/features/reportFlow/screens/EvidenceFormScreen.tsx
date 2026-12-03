@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { styles, evidenceStyles as es } from '../../../theme/styles';
 import { EvidenceImage } from '../types';
 import { RefreshCw, Navigation, MapPin, Camera, Image as ImageIcon, UploadCloud, AlertCircle, Trash2 } from 'lucide-react';
+import { ActivityDynamicFields } from '../components/ActivityDynamicFields';
 
 interface Props {
   isOnline: boolean;
@@ -313,48 +314,14 @@ export const EvidenceFormScreen = ({
 - suelo arenoso inestable, requiere encofrado para cimentacion`}
           />
 
-          {isPatActivity && (
-            <div style={{ marginTop: "14px" }}>
-              <label style={styles.label}>Especificación</label>
-              <label style={styles.label}>Instalación PAT: Ingresar Ohms</label>
-              <label style={styles.label}>Tendido de Conductor: Ingresar medicion (m) de conductor</label>
-              <label style={styles.label}>Conexión de acometida: Ingresar medicion (m) de conductor</label>
-              <label style={styles.label}>Instalación de medidor: Ingresar numero de serie</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                value={ohms}
-                onChange={(event) => setOhms(event.target.value)}
-                onFocus={ensureFieldVisibility}
-                placeholder="Ingrese la especificación"
-                style={styles.input}
-              />
-            </div>
-          )}
-
-          {isSeleccion && Array.isArray(isSeleccion) && (
-            <div style={{ marginTop: "14px" }}>
-              <label style={styles.label}>Selección de detalle</label>
-              <select
-                value={ohms}
-                onChange={(event) => setOhms(event.target.value)}
-                onFocus={ensureFieldVisibility}
-                style={styles.input}
-              >
-                <option value="" disabled>
-                  Seleccione una opción
-                </option>
-                
-                {isSeleccion.map((opcion) => (
-                  <option key={opcion.value} value={opcion.value}>
-                    {opcion.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <ActivityDynamicFields
+            isPatActivity={isPatActivity}
+            isSeleccion={isSeleccion}
+            value={ohms}
+            onChange={setOhms}
+            onFocus={ensureFieldVisibility}
+            showHints
+          />
 
           <div style={{ marginTop: '8px', paddingBottom: '8px' }}>
             <button

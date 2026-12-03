@@ -10,7 +10,12 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "type-check": "tsc --noEmit",
-    "check": "npm run lint && npm run type-check"
+    "test": "node --test tests/*.test.mjs",
+    "test:catalog": "node --test tests/catalog-and-rules.test.mjs",
+    "test:analytics": "node --test tests/records-analytics.test.mjs",
+    "test:ui": "node --test tests/ui-components.test.mjs",
+    "test:offline": "node --test tests/offline-and-routing.test.mjs",
+    "check": "npm run lint && npm run type-check && npm test"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -34,7 +39,7 @@
     "expo-system-ui": "~6.0.9",
     "expo-web-browser": "~15.0.10",
     "lucide-react": "^0.562.0",
-    "maplibre-gl": "^5.23.0",
+    "maplibre-gl": "^5.24.0",
     "proj4": "^2.20.2",
     "react": "19.1.0",
     "react-dom": "19.1.0",

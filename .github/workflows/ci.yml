@@ -6,11 +6,16 @@ on:
     branches:
       - main
       - master
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  validate:
+  lint:
+    name: "Calidad | Lint (ESLint)"
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,8 +29,140 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
+      - name: Run ESLint
         run: npm run lint
 
-      - name: Type check
+  typecheck:
+    name: "Calidad | Tipos (TypeScript)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript type check
         run: npm run type-check
+
+  test-catalog:
+    name: "Pruebas | Catálogo, Esquema y Reglas"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run catalog & schema tests
+        run: npm run test:catalog
+
+  test-analytics:
+    name: "Pruebas | Analítica y Gráficos"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run analytics & chart tests
+        run: npm run test:analytics
+
+  test-ui:
+    name: "Pruebas | UI, Drive y Tablero (SSR)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run UI SSR & invariant tests
+        run: npm run test:ui
+
+  test-offline:
+    name: "Pruebas | Offline, Rutas y Datos"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run offline & routing tests
+        run: npm run test:offline
+
+  ci-gate:
+    name: "Puerta | Validación Completa SIVEO"
+    needs:
+      - lint
+      - typecheck
+      - test-catalog
+      - test-analytics
+      - test-ui
+      - test-offline
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate pipeline results
+        shell: bash
+        run: |
+          {
+            echo "## Resumen de Validación CI - SIVEO"
+            echo ""
+            echo "| Bloque | Estado |"
+            echo "| :--- | :--- |"
+            echo "| Calidad · Lint (ESLint) | ${{ needs.lint.result }} |"
+            echo "| Calidad · Tipos (TypeScript) | ${{ needs.typecheck.result }} |"
+            echo "| Pruebas · Catálogo, Esquema y Reglas | ${{ needs.test-catalog.result }} |"
+            echo "| Pruebas · Analítica y Gráficos | ${{ needs.test-analytics.result }} |"
+            echo "| Pruebas · UI, Drive y Tablero (SSR) | ${{ needs.test-ui.result }} |"
+            echo "| Pruebas · Offline, Rutas y Datos | ${{ needs.test-offline.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "${{ needs.lint.result }}" != "success" ]] ||
+             [[ "${{ needs.typecheck.result }}" != "success" ]] ||
+             [[ "${{ needs.test-catalog.result }}" != "success" ]] ||
+             [[ "${{ needs.test-analytics.result }}" != "success" ]] ||
+             [[ "${{ needs.test-ui.result }}" != "success" ]] ||
+             [[ "${{ needs.test-offline.result }}" != "success" ]]; then
+            echo "Uno o más bloques del pipeline fallaron o fueron cancelados."
+            exit 1
+          fi
+
+          echo "Todos los bloques de calidad y pruebas pasaron correctamente."

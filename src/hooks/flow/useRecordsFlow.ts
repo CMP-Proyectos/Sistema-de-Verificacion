@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchUserRecords } from "../../services/dataService";
 import type { ConfirmModalState } from "../../features/reportFlow/types";
 import { logger } from "../../lib/logger";
@@ -7,16 +7,16 @@ import {
   updateRecordWithOptionalImage,
 } from "../../repositories/records.repository";
 import type { UserRecord } from "../../types/records.types";
-import { number } from "zod";
+import { triggerBrowserDownload } from "../../utils/download";
 
 export function useRecordsFlow(
-    sessionUserId: string | undefined,
-    showToast: (msg: string, type: "success" | "error" | "info") => void,
-    setConfirmModal: (modal: ConfirmModalState | null) => void,
-    setIsLoading: (v: boolean) => void,
-    MASTER_BUCKET: string,
-    esEspecialista: boolean | undefined,
-    esSupervisor: boolean | undefined
+  sessionUserId: string | undefined,
+  showToast: (msg: string, type: "success" | "error" | "info") => void,
+  setConfirmModal: (modal: ConfirmModalState | null) => void,
+  setIsLoading: (v: boolean) => void,
+  MASTER_BUCKET: string,
+  esEspecialista: boolean | undefined,
+  esSupervisor: boolean | undefined
 ) {
   const [userRecords, setUserRecords] = useState<UserRecord[]>([]);
   const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
@@ -32,6 +32,22 @@ export function useRecordsFlow(
   const [editLongitud, setEditLongitud] = useState<number | null>(null);
   const [editEspecificacion, setEditEspecificacion] = useState("");
   const [editPreviewUrl, setEditPreviewUrl] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const isSavingRef = useRef(false);
+  const editPreviewBlobRef = useRef<string | null>(null);
+
+  const revokeEditPreviewBlob = useCallback(() => {
+    if (editPreviewBlobRef.current) {
+      URL.revokeObjectURL(editPreviewBlobRef.current);
+      editPreviewBlobRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeEditPreviewBlob();
+    };
+  }, [revokeEditPreviewBlob]);
 
   useEffect(() => {
     setUserRecords([]);
@@ -54,7 +70,7 @@ export function useRecordsFlow(
     } finally {
       setIsLoadingRecords(false);
     }
-  }, [sessionUserId]);
+  }, [sessionUserId, esEspecialista, esSupervisor]);
 
   const requestDeleteRecord = (i: UserRecord) => {
     setConfirmModal({
@@ -89,27 +105,36 @@ export function useRecordsFlow(
     });
   };
 
+  const closeEditModal = useCallback(() => {
+    revokeEditPreviewBlob();
+    setIsPhotoModalOpen(false);
+    setEditEvidenceFile(null);
+  }, [revokeEditPreviewBlob]);
+
   const saveRecordEdits = async () => {
+    if (isSavingRef.current) return;
     const item = userRecords.find((record) => record.id_registro === selectedRecordId);
     if (!item) return;
 
+    isSavingRef.current = true;
+    setIsSaving(true);
     setIsLoading(true);
     try {
       await updateRecordWithOptionalImage({
         recordId: item.id_registro,
+        checkedActivityId: item.id_verificada,
         comment: editComment,
         latitud: editLatitud,
         longitud: editLongitud,
         ohms: editEspecificacion,
         replacementFile: editEvidenceFile,
-        bucket: item.bucket,
+        bucket: item.bucket || MASTER_BUCKET,
         currentImagePath: item.ruta_archivo,
         masterBucket: MASTER_BUCKET,
       });
 
       showToast("Actualizado", "success");
-      setIsPhotoModalOpen(false);
-      setEditEvidenceFile(null);
+      closeEditModal();
       await loadUserRecords();
     } catch (error) {
       logger.error("[useRecordsFlow] Error actualizando registro", error, {
@@ -118,6 +143,8 @@ export function useRecordsFlow(
       });
       showToast("Error al actualizar", "error");
     } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
       setIsLoading(false);
     }
   };
@@ -125,6 +152,7 @@ export function useRecordsFlow(
   const openEditModal = () => {
     const record = userRecords.find((item) => item.id_registro === selectedRecordId);
     if (record) {
+      revokeEditPreviewBlob();
       setEditComment(record.comentario ?? "");
       setEditEvidenceFile(null);
       setEditPreviewUrl(record.url_foto ?? "");
@@ -135,6 +163,17 @@ export function useRecordsFlow(
       setGrupo(record.nombre_grupo ?? "");
       setEditEspecificacion(record.ohms?.toString() ?? "");
     }
+  };
+
+  const handleEditFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) {
+      revokeEditPreviewBlob();
+      const nextBlobUrl = URL.createObjectURL(e.target.files[0]);
+      editPreviewBlobRef.current = nextBlobUrl;
+      setEditEvidenceFile(e.target.files[0]);
+      setEditPreviewUrl(nextBlobUrl);
+    }
+    e.target.value = "";
   };
 
   const handleCreateCSV = (records: UserRecord[]) => {
@@ -182,13 +221,7 @@ export function useRecordsFlow(
 
     const csvContent = [headers.join(";"), ...rows].join("\n");
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", `Registros_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    triggerBrowserDownload(blob, `Registros_${new Date().toISOString().split("T")[0]}.csv`);
   };
 
   return {
@@ -205,6 +238,8 @@ export function useRecordsFlow(
     isPhotoModalOpen,
     setIsPhotoModalOpen,
     openEditModal,
+    closeEditModal,
+    isSaving,
     editComment,
     editLatitud,
     editLongitud,
@@ -218,11 +253,6 @@ export function useRecordsFlow(
     editEvidenceFile,
     setEditEvidenceFile,
     handleCreateCSV,
-    handleEditFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (e.target.files?.[0]) {
-        setEditEvidenceFile(e.target.files[0]);
-        setEditPreviewUrl(URL.createObjectURL(e.target.files[0]));
-      }
-    },
+    handleEditFileSelect,
   };
 }

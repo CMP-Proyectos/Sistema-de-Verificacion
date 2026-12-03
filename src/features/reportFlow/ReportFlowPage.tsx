@@ -106,7 +106,13 @@ export default function ReportFlowPage() {
         }}
       />
 
-      <div style={styles.container}>
+      <div
+        style={
+          flow.step === "user_records"
+            ? { ...styles.container, maxWidth: "1360px" }
+            : styles.container
+        }
+      >
         {flow.step === "auth" && (
           <AuthScreen
             authEmail={flow.authEmail}
@@ -213,34 +219,16 @@ export default function ReportFlowPage() {
         )}
 
         {flow.step === "item" && (
-          <div style={styles.section}>
-            <h2 style={styles.heading}>Seleccionar Especialidad</h2>
-
-            <div style={styles.scrollableY}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {flow.filteredItems.length > 0 ? (
-                  flow.filteredItems.map((item) => (
-                    <button
-                      key={item}
-                      onClick={() => flow.selectItem(item)}
-                      style={selectionCardStyle}
-                    >
-                      <div style={{ flex: 1, paddingRight: "12px" }}>
-                        <div style={{ fontSize: "14px", fontWeight: "700", color: "#1E293B" }}>{item}</div>
-                        <div style={{ fontSize: "11px", color: "#64748B", marginTop: "4px" }}>
-                          {selectedProjectName || "Proyecto"}
-                        </div>
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  <div style={{ padding: "30px", textAlign: "center", color: "#94A3B8" }}>
-                    No se encontraron secciones para este proyecto
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <SelectionScreen
+            title="Seleccionar Especialidad"
+            items={flow.filteredItems.map((item) => ({
+              id: item,
+              label: item,
+              subtitle: selectedProjectName || "Proyecto",
+            }))}
+            onSelect={flow.selectItem}
+            emptyState="No se encontraron secciones para este proyecto"
+          />
         )}
 
         {flow.step === "front" && (
@@ -256,127 +244,51 @@ export default function ReportFlowPage() {
         )}
 
         {flow.step === "locality" && (
-          <div style={styles.section}>
-            <h2 style={styles.heading}>Seleccionar localidad</h2>
-            <input
-              placeholder="Buscar localidad..."
-              value={flow.localitySearch}
-              onChange={(event) => flow.setLocalitySearch(event.target.value)}
-              style={styles.input}
-            />
-
-            <div style={styles.scrollableY}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {flow.filteredLocalities.length > 0 ? (
-                  flow.filteredLocalities.map((locality) => (
-                    <button
-                      key={locality.ID_Localidad}
-                      onClick={() => flow.selectLocality(locality.ID_Localidad)}
-                      style={{ ...selectionCardStyle, fontSize: "14px", fontWeight: "600" }}
-                    >
-                      {locality.Nombre_Localidad}
-                    </button>
-                  ))
-                ) : (
-                  <div style={{ padding: "30px", textAlign: "center", color: "#94A3B8" }}>
-                    No se encontraron localidades
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <SelectionScreen
+            title="Seleccionar localidad"
+            searchValue={flow.localitySearch}
+            onSearchChange={flow.setLocalitySearch}
+            searchPlaceholder="Buscar localidad..."
+            items={flow.filteredLocalities.map((locality) => ({
+              id: locality.ID_Localidad,
+              label: locality.Nombre_Localidad,
+            }))}
+            onSelect={flow.selectLocality}
+            emptyState="No se encontraron localidades"
+          />
         )}
 
         {flow.step === "substation" && (
-          <div style={styles.section}>
-            <h2 style={styles.heading}>Seleccionar subestación</h2>
-            <input
-              placeholder="Buscar subestación..."
-              value={flow.substationSearch}
-              onChange={(event) => flow.setSubstationSearch(event.target.value)}
-              style={styles.input}
-            />
-
-            <div style={styles.scrollableY}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {flow.filteredSubstations.length > 0 ? (
-                  flow.filteredSubstations.map((substation) => (
-                    <button
-                      key={substation}
-                      onClick={() => flow.selectSubstation(substation)}
-                      style={selectionCardStyle}
-                    >
-                      <div style={{ flex: 1, paddingRight: "12px" }}>
-                        <div style={{ fontSize: "14px", fontWeight: "700", color: "#1E293B" }}>{substation}</div>
-                        <div style={{ fontSize: "11px", color: "#64748B", marginTop: "4px" }}>
-                          {selectedLocalityName || "Localidad"}
-                        </div>
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  <div style={{ padding: "30px", textAlign: "center", color: "#94A3B8" }}>
-                    No se encontraron subestaciones para esta localidad
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <SelectionScreen
+            title="Seleccionar subestación"
+            searchValue={flow.substationSearch}
+            onSearchChange={flow.setSubstationSearch}
+            searchPlaceholder="Buscar subestación..."
+            items={flow.filteredSubstations.map((substation) => ({
+              id: substation,
+              label: substation,
+              subtitle: selectedLocalityName || "Localidad",
+            }))}
+            onSelect={flow.selectSubstation}
+            emptyState="No se encontraron subestaciones para esta localidad"
+          />
         )}
 
         {flow.step === "detail" && (
-          <div style={styles.section}>
-            <h2 style={styles.heading}>Seleccionar estructura</h2>
-            <input
-              placeholder="Filtrar por estructura..."
-              value={flow.detailSearch}
-              onChange={(event) => flow.setDetailSearch(event.target.value)}
-              style={styles.input}
-            />
-            <div style={styles.scrollableY}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {flow.filteredStructures.length > 0 ? (
-                  flow.filteredStructures.map((structure) => (
-                    <button
-                      key={structure}
-                      onClick={() => flow.selectStructure(structure)}
-                      style={{
-                        ...selectionCardStyle,
-                        padding: "16px",
-                      }}
-                    >
-                      <div style={{ flex: 1, paddingRight: "10px" }}>
-                        <div style={{ fontSize: "13px", fontWeight: "700", color: "#1E293B" }}>
-                          {structure}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748B", marginTop: "4px" }}>
-                          {flow.selectedSubstation || selectedLocalityName || "Localidad"}
-                        </div>
-                      </div>
-                      {flow.selectedItem && (
-                        <div style={{ backgroundColor: "#F1F5F9", padding: "4px 8px", borderRadius: "4px" }}>
-                          <span
-                            style={{
-                              fontSize: "11px",
-                              fontWeight: "700",
-                              color: "#003366",
-                              fontFamily: "monospace",
-                            }}
-                          >
-                            {flow.selectedItem}
-                          </span>
-                        </div>
-                      )}
-                    </button>
-                  ))
-                ) : (
-                  <div style={{ padding: "30px", textAlign: "center", color: "#94A3B8" }}>
-                    No se encontraron estructuras
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <SelectionScreen
+            title="Seleccionar estructura"
+            searchValue={flow.detailSearch}
+            onSearchChange={flow.setDetailSearch}
+            searchPlaceholder="Filtrar por estructura..."
+            items={flow.filteredStructures.map((structure) => ({
+              id: structure,
+              label: structure,
+              subtitle: flow.selectedSubstation || selectedLocalityName || "Localidad",
+              code: flow.selectedItem ?? undefined,
+            }))}
+            onSelect={flow.selectStructure}
+            emptyState="No se encontraron estructuras"
+          />
         )}
 
         {flow.step === "group" && (
@@ -607,6 +519,9 @@ export default function ReportFlowPage() {
               onDelete={(record) => flow.requestDeleteRecord(record)}
               onEdit={flow.openEditModal}
               actualizarEstado={flow.actualizarEstadoVerificacion}
+              gallery={flow.gallery}
+              isSupervisor={flow.sessionUser?.app_metadata?.es_supervisor === true}
+              isEspecialista={flow.sessionUser?.app_metadata?.es_especialista === true}
             />
           </React.Suspense>
         )}
@@ -694,6 +609,7 @@ export default function ReportFlowPage() {
           onFileSelect={flow.handleEditFileSelect}
           onClose={flow.closeEditModal}
           onSave={flow.saveRecordEdits}
+          isSaving={flow.isSaving}
         />
       </React.Suspense>
       <Toast toast={flow.toast} />

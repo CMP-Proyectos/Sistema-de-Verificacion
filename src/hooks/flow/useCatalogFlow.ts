@@ -286,98 +286,155 @@ export function useCatalogFlow(isOnline: boolean) {
     [scopedDetails, selectedItem]
   );
 
+  const resetFromLevel = useCallback(
+    (level: "project" | "item" | "front" | "locality" | "substation" | "structure" | "group") => {
+      if (level === "project") {
+        setSelectedItem(null);
+        setSelectedFrontId(null);
+        setSelectedLocalityId(null);
+        setSelectedSubstation(null);
+        setSelectedStructure(null);
+        setSelectedGroup(null);
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setItemSearch("");
+        setLocalitySearch("");
+        setSubstationSearch("");
+        setGroupSearch("");
+        setDetailSearch("");
+        setExpandedGroups({});
+        return;
+      }
+
+      if (level === "item") {
+        setSelectedFrontId(null);
+        setSelectedLocalityId(null);
+        setSelectedSubstation(null);
+        setSelectedStructure(null);
+        setSelectedGroup(null);
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setLocalitySearch("");
+        setSubstationSearch("");
+        setGroupSearch("");
+        setDetailSearch("");
+        setExpandedGroups({});
+        return;
+      }
+
+      if (level === "front") {
+        setSelectedLocalityId(null);
+        setSelectedSubstation(null);
+        setSelectedStructure(null);
+        setSelectedGroup(null);
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setLocalitySearch("");
+        setSubstationSearch("");
+        setGroupSearch("");
+        setDetailSearch("");
+        setExpandedGroups({});
+        return;
+      }
+
+      if (level === "locality") {
+        setSelectedSubstation(null);
+        setSelectedStructure(null);
+        setSelectedGroup(null);
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setSubstationSearch("");
+        setGroupSearch("");
+        setDetailSearch("");
+        setExpandedGroups({});
+        return;
+      }
+
+      if (level === "substation") {
+        setSelectedStructure(null);
+        setSelectedGroup(null);
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setGroupSearch("");
+        setDetailSearch("");
+        setExpandedGroups({});
+        return;
+      }
+
+      if (level === "structure") {
+        setSelectedGroup(null);
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setGroupSearch("");
+        setExpandedGroups({});
+        return;
+      }
+
+      if (level === "group") {
+        setSelectedActivity(null);
+        setSelectedDetail(null);
+        setExpandedGroups({});
+      }
+    },
+    []
+  );
+
   const selectProject = useCallback(
     async (projectId: number) => {
       setSelectedProjectId(projectId);
-      setSelectedFrontId(null);
-      setSelectedLocalityId(null);
-      setSelectedItem(null);
-      setSelectedSubstation(null);
-      setSelectedStructure(null);
-      setSelectedGroup(null);
-      setSelectedActivity(null);
-      setSelectedDetail(null);
-      setLocalitySearch("");
-      setItemSearch("");
-      setSubstationSearch("");
-      setGroupSearch("");
-      setDetailSearch("");
-      setExpandedGroups({});
+      resetFromLevel("project");
       await loadProjectScope(projectId);
     },
-    [loadProjectScope]
+    [loadProjectScope, resetFromLevel]
   );
 
-  const selectItem = useCallback((item: string) => {
-    setSelectedItem(item);
-    setSelectedFrontId(null);
-    setSelectedLocalityId(null);
-    setSelectedSubstation(null);
-    setSelectedStructure(null);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setLocalitySearch("");
-    setSubstationSearch("");
-    setGroupSearch("");
-    setDetailSearch("");
-    setExpandedGroups({});
-  }, []);
+  const selectItem = useCallback(
+    (item: string) => {
+      setSelectedItem(item);
+      resetFromLevel("item");
+    },
+    [resetFromLevel]
+  );
 
-  const selectFront = useCallback((frontId: number) => {
-    setSelectedFrontId(frontId);
-    setSelectedLocalityId(null);
-    setSelectedSubstation(null);
-    setSelectedStructure(null);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setLocalitySearch("");
-    setSubstationSearch("");
-    setGroupSearch("");
-    setDetailSearch("");
-    setExpandedGroups({});
-  }, []);
+  const selectFront = useCallback(
+    (frontId: number) => {
+      setSelectedFrontId(frontId);
+      resetFromLevel("front");
+    },
+    [resetFromLevel]
+  );
 
-  const selectLocality = useCallback((localityId: number) => {
-    setSelectedLocalityId(localityId);
-    setSelectedSubstation(null);
-    setSelectedStructure(null);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setSubstationSearch("");
-    setGroupSearch("");
-    setDetailSearch("");
-    setExpandedGroups({});
-  }, []);
+  const selectLocality = useCallback(
+    (localityId: number) => {
+      setSelectedLocalityId(localityId);
+      resetFromLevel("locality");
+    },
+    [resetFromLevel]
+  );
 
-  const selectSubstation = useCallback((substation: string) => {
-    setSelectedSubstation(substation);
-    setSelectedStructure(null);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setGroupSearch("");
-    setDetailSearch("");
-    setExpandedGroups({});
-  }, []);
+  const selectSubstation = useCallback(
+    (substation: string) => {
+      setSelectedSubstation(substation);
+      resetFromLevel("substation");
+    },
+    [resetFromLevel]
+  );
 
-  const selectStructure = useCallback((structure: string) => {
-    setSelectedStructure(structure);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setGroupSearch("");
-    setExpandedGroups({});
-  }, []);
+  const selectStructure = useCallback(
+    (structure: string) => {
+      setSelectedStructure(structure);
+      resetFromLevel("structure");
+    },
+    [resetFromLevel]
+  );
 
-  const selectGroup = useCallback((group: string) => {
-    setSelectedGroup(group);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setExpandedGroups({});
-  }, []);
+  const selectGroup = useCallback(
+    (group: string) => {
+      setSelectedGroup(group);
+      resetFromLevel("group");
+    },
+    [resetFromLevel]
+  );
 
   const selectActivity = useCallback(
     (activityId: number) => {
@@ -406,37 +463,19 @@ export function useCatalogFlow(isOnline: boolean) {
 
   const resetSelection = () => {
     setSelectedProjectId(null);
-    setSelectedFrontId(null);
-    setSelectedLocalityId(null);
-    setSelectedItem(null);
-    setSelectedSubstation(null);
-    setSelectedStructure(null);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setLocalitySearch("");
-    setItemSearch("");
-    setSubstationSearch("");
-    setGroupSearch("");
-    setDetailSearch("");
-    setExpandedGroups({});
+    resetFromLevel("project");
     setFronts([]);
     setLocalities([]);
     setDetails([]);
   };
 
-    const resetFinRegistro = useCallback((localityId: number | null) => {
-    setSelectedLocalityId(localityId);
-    setSelectedSubstation(null);
-    setSelectedStructure(null);
-    setSelectedGroup(null);
-    setSelectedActivity(null);
-    setSelectedDetail(null);
-    setSubstationSearch("");
-    setGroupSearch("");
-    setDetailSearch("");
-    setExpandedGroups({});
-  }, []);
+  const resetFinRegistro = useCallback(
+    (localityId: number | null) => {
+      setSelectedLocalityId(localityId);
+      resetFromLevel("locality");
+    },
+    [resetFromLevel]
+  );
 
   return {
     syncStatus,

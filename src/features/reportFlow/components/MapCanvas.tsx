@@ -1,12 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LocateFixed, Minus, Plus } from "lucide-react";
+import { Compass, LocateFixed, Minus, Plus } from "lucide-react";
 import type { MapRecord } from "../../../services/dataService";
+import { SUPABASE_ANON_KEY } from "../../../services/supabaseClient";
 
 type Props = {
   records: MapRecord[];
   selectedRecord: MapRecord | null;
   onSelectRecord: (recordId: number) => void;
   emptyMessage: string;
+  is3DMode?: boolean;
+  terrainTilesUrl?: string | null;
+  terrainBounds?: [number, number, number, number] | null;
 };
 
 const DEFAULT_CENTER: [number, number] = [-75.0152, -9.1899];
@@ -63,7 +67,7 @@ const mapButtonStyle: React.CSSProperties = {
   boxShadow: "0 6px 14px rgba(15, 23, 42, 0.12)",
 };
 
-export const MapCanvas = ({ records, selectedRecord, onSelectRecord, emptyMessage }: Props) => {
+export const MapCanvas = ({ records, selectedRecord, onSelectRecord, emptyMessage, is3DMode = false, terrainTilesUrl, terrainBounds }: Props) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
   const lastFitSignatureRef = useRef("");
@@ -126,6 +130,18 @@ export const MapCanvas = ({ records, selectedRecord, onSelectRecord, emptyMessag
           center: DEFAULT_CENTER,
           zoom: 5,
           attributionControl: false,
+          transformRequest: (url: string) => {
+            if (url.includes("supabase.co/storage")) {
+              return {
+                url,
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+                },
+              };
+            }
+            return { url };
+          },
         });
 
         mapRef.current = map;
@@ -191,6 +207,11 @@ export const MapCanvas = ({ records, selectedRecord, onSelectRecord, emptyMessag
         });
 
         map.on("error", (event: any) => {
+          if (event?.sourceId === "terrain-dem" || event?.tile?.source === "terrain-dem") {
+            event.preventDefault?.();
+            return;
+          }
+          
           if (event?.sourceId === "osm-base" || event?.tile?.source === "osm-base") {
             setTileError("El fondo base no pudo cargarse en este momento.");
           }
@@ -239,6 +260,69 @@ export const MapCanvas = ({ records, selectedRecord, onSelectRecord, emptyMessag
     fitMapToRecords([selectedRecord]);
   }, [fitMapToRecords, selectedRecord]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isReady) return;
+
+    if (is3DMode && terrainTilesUrl) {
+      if (!map.getSource("terrain-dem")) {
+        const sourceConfig: any = {
+          type: "raster-dem",
+          tiles: [terrainTilesUrl],
+          tileSize: 512,
+          encoding: "mapbox",
+          minzoom: 12,
+          maxzoom: 15,
+        };
+        if (terrainBounds) sourceConfig.bounds = terrainBounds;
+        map.addSource("terrain-dem", sourceConfig);
+      }
+
+      try { map.setTerrain({ source: "terrain-dem", exaggeration: 1.5 }); } catch { /* ya activo */ }
+      if (!map.getLayer("hillshade-layer")) {
+        try {
+          map.addLayer(
+            {
+              id: "hillshade-layer",
+              type: "hillshade",
+              source: "terrain-dem",
+              paint: {
+                "hillshade-shadow-color": "#473B24",
+                "hillshade-illumination-anchor": "map",
+                "hillshade-exaggeration": 0.3,
+              },
+            },
+            "report-records-layer"
+          );
+        } catch { /* capa ya existente */ }
+      }
+
+      map.dragRotate.enable();
+      map.touchZoomRotate.enableRotation();
+
+      if (terrainBounds) {
+        const [west, south, east, north] = terrainBounds;
+        map.fitBounds(
+          [[west, south], [east, north]],
+          { padding: 40, maxZoom: 14, duration: 800, pitch: 60 }
+        );
+      } else {
+        map.easeTo({ pitch: 60, zoom: Math.max(map.getZoom(), 13), duration: 800 });
+      }
+    } else {
+      try { map.setTerrain(null); } catch { /* sin terreno activo */ }
+      if (map.getLayer("hillshade-layer")) {
+        try { map.removeLayer("hillshade-layer"); } catch { /* ya removida */ }
+      }
+      if (map.getSource("terrain-dem")) {
+        try { map.removeSource("terrain-dem"); } catch { /* ya removida */ }
+      }
+      map.dragRotate.disable();
+      map.touchZoomRotate.disableRotation();
+      map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
+    }
+  }, [is3DMode, terrainTilesUrl, terrainBounds, isReady]);
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <style>{`
@@ -276,6 +360,16 @@ export const MapCanvas = ({ records, selectedRecord, onSelectRecord, emptyMessag
         <button type="button" onClick={() => fitMapToRecords(records)} style={mapButtonStyle}>
           <LocateFixed size={18} />
         </button>
+        {is3DMode && (
+          <button
+            type="button"
+            onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 60, duration: 500 })}
+            style={mapButtonStyle}
+            title="Restablecer orientación"
+          >
+            <Compass size={18} />
+          </button>
+        )}
       </div>
 
       {(mapError || records.length === 0) && (

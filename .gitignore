@@ -43,3 +43,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# local planning / validation notes
+FUNCIONES_PENDIENTES_VALIDACION.md
