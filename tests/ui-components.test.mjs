@@ -79,9 +79,13 @@ const uiMocks = {
     },
   },
   useRecordsAnalytics: {
-    useRecordsAnalytics: (records, scope) => ({
-      summary: analyticsMod.computeRecordsAnalytics(mockCatalogFixture, records, scope),
+    useRecordsAnalytics: (records, scope, options = {}) => ({
+      summary: analyticsMod.computeRecordsAnalytics(mockCatalogFixture, records, scope, options),
       isLoadingCatalog: false,
+      isLoadingBudget: false,
+      hasBudgetData: false,
+      budgetError: null,
+      reloadBudgetData: () => {},
     }),
   },
 };
@@ -234,6 +238,77 @@ describe("Tablero KPI, Gráfico por Grupo y Explorador Drive (SSR)", () => {
       })
     );
     assert.ok(oneHtml.includes("<circle") && oneHtml.includes("Mostrar todos"));
+
+    const budgetSummary = analyticsMod.computeRecordsAnalytics(
+      mockCatalogFixture,
+      [sampleRecord],
+      {
+        selectedProjectId: null,
+        selectedItem: null,
+        selectedFrontId: null,
+        selectedLocalityId: null,
+        selectedSubstation: null,
+        selectedStructure: null,
+        selectedGroup: null,
+        selectedActivityId: null,
+      },
+      {
+        mode: "budget",
+        budgetDetails: [
+          {
+            id_detalle: 1001,
+            id_localidad: 3,
+            id_actividad: 501,
+            unidad: "u",
+            tipo_medicion: "conteo",
+            cantidad: 2,
+            costo_unitario: 500,
+            monto_programado: 1000,
+          },
+          {
+            id_detalle: 1003,
+            id_localidad: 3,
+            id_actividad: 502,
+            unidad: "m3",
+            tipo_medicion: "completitud",
+            cantidad: 1.5,
+            costo_unitario: 200,
+            monto_programado: 300,
+          },
+        ],
+      }
+    );
+
+    const budgetKpiHtml = renderToStaticMarkup(
+      React.createElement(RecordsKpiCards, {
+        summary: budgetSummary,
+        scopeLabel: "Proyecto Cenepa",
+        onModeChange: () => {},
+        budgetWarning: "Sin conexión",
+        onRetryBudget: () => {},
+      })
+    );
+    assert.ok(
+      budgetKpiHtml.includes("Financiero (S/)") &&
+        budgetKpiHtml.includes("Físico") &&
+        budgetKpiHtml.includes("Avance Financiero") &&
+        budgetKpiHtml.includes("Saldo Pendiente") &&
+        budgetKpiHtml.includes("S/ ") &&
+        budgetKpiHtml.includes("Reintentar")
+    );
+
+    const budgetChartHtml = renderToStaticMarkup(
+      React.createElement(CategoryProgressChart, {
+        groups: budgetSummary.groups,
+        overallPercentage: budgetSummary.overallPercentage,
+        totalScheduled: budgetSummary.totalScheduled,
+        completedCount: budgetSummary.completedCount,
+        selectedGroup: null,
+        onSelectGroup: () => {},
+        mode: "budget",
+      })
+    );
+    assert.ok(budgetChartHtml.includes("Avance financiero total") && budgetChartHtml.includes("S/ "));
   });
 
   it("renderiza el layout en 2 columnas con Drive en raíz y visor multi-archivo en localidad", () => {

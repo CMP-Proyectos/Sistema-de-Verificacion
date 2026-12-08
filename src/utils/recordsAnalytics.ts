@@ -1,5 +1,6 @@
 import type {
   ActivityRecord,
+  BudgetDetailRecord,
   DetailRecord,
   FrontRecord,
   LocalityRecord,
@@ -8,6 +9,7 @@ import type { UserRecord } from "../types/records.types";
 import { normalizeText, sortByLabel } from "./text";
 
 export type AnalyticsMetricMode = "activities" | "budget";
+export type AnalyticsApprovalFilter = "all" | "supervisor" | "specialist" | "either" | "both";
 
 export type GroupProgressMetric = {
   group: string;
@@ -50,6 +52,12 @@ export type CatalogAnalyticsData = {
   activities: ActivityRecord[];
 };
 
+export type RecordsAnalyticsOptions = {
+  mode?: AnalyticsMetricMode;
+  budgetDetails?: BudgetDetailRecord[] | null;
+  approvalFilter?: AnalyticsApprovalFilter;
+};
+
 const GROUP_COLOR_PALETTE = [
   "#003366",
   "#0EA5E9",
@@ -80,6 +88,42 @@ export const formatMetricValue = (
     })}`;
   }
   return Math.round(value).toLocaleString("es-PE");
+};
+
+export const formatCompactMetricValue = (
+  value: number,
+  mode: AnalyticsMetricMode = "activities"
+): string => {
+  if (mode === "budget") {
+    const abs = Math.abs(value);
+    if (abs >= 1_000_000) {
+      return `S/ ${(value / 1_000_000).toFixed(2)}M`;
+    }
+    if (abs >= 1_000) {
+      return `S/ ${(value / 1_000).toFixed(1)}k`;
+    }
+    return `S/ ${Math.round(value).toLocaleString("es-PE")}`;
+  }
+  return Math.round(value).toLocaleString("es-PE");
+};
+
+const matchesApprovalFilter = (
+  record: UserRecord,
+  approvalFilter: AnalyticsApprovalFilter
+): boolean => {
+  switch (approvalFilter) {
+    case "supervisor":
+      return record.supervisor === 1;
+    case "specialist":
+      return record.especialista === 1;
+    case "either":
+      return record.supervisor === 1 || record.especialista === 1;
+    case "both":
+      return record.supervisor === 1 && record.especialista === 1;
+    case "all":
+    default:
+      return true;
+  }
 };
 
 const matchesScope = (
@@ -123,14 +167,84 @@ const matchesScope = (
   return true;
 };
 
+const computeDetailProgress = (
+  recordCount: number,
+  mode: AnalyticsMetricMode,
+  budget: BudgetDetailRecord | undefined,
+  hasBudgetCatalog: boolean
+): { scheduled: number; completed: number } => {
+  if (mode === "budget") {
+    if (!budget || budget.cantidad <= 0) {
+      return { scheduled: 0, completed: 0 };
+    }
+
+    const scheduled =
+      Number.isFinite(budget.monto_programado) && budget.monto_programado >= 0
+        ? budget.monto_programado
+        : budget.cantidad * Math.max(0, budget.costo_unitario || 0);
+
+    if (scheduled <= 0) {
+      return { scheduled: 0, completed: 0 };
+    }
+
+    const executedRatio =
+      budget.tipo_medicion === "completitud"
+        ? recordCount >= 1
+          ? 1
+          : 0
+        : Math.min(1, Math.max(0, recordCount) / budget.cantidad);
+
+    const completed = Math.min(scheduled, scheduled * executedRatio);
+    return { scheduled, completed };
+  }
+
+  // Modo físico ("activities"):
+  // - Cuando existen cantidades oficiales cargadas desde la vista, las actividades de tipo "conteo"
+  //   usan la cantidad programada real (topeada al 100%), las de "completitud" (km/m3) cuentan como
+  //   1 tramo/estructura activa, y las filas con cantidad = 0 no inflan el denominador.
+  // - Sin datos de la vista (offline / tests legados), cada detalle equivale a 1 actividad.
+  if (!hasBudgetCatalog) {
+    return {
+      scheduled: 1,
+      completed: recordCount >= 1 ? 1 : 0,
+    };
+  }
+
+  if (!budget || budget.cantidad <= 0) {
+    return { scheduled: 0, completed: 0 };
+  }
+
+  if (budget.tipo_medicion === "completitud") {
+    return {
+      scheduled: 1,
+      completed: recordCount >= 1 ? 1 : 0,
+    };
+  }
+
+  const scheduledUnits = budget.cantidad;
+  const completedUnits = Math.min(scheduledUnits, Math.max(0, recordCount));
+  return {
+    scheduled: scheduledUnits,
+    completed: completedUnits,
+  };
+};
+
 export const computeRecordsAnalytics = (
   catalog: CatalogAnalyticsData,
   records: UserRecord[],
-  scope: RecordsAnalyticsScope
+  scope: RecordsAnalyticsScope,
+  options: RecordsAnalyticsOptions = {}
 ): RecordsDashboardSummary => {
+  const mode: AnalyticsMetricMode = options.mode ?? "activities";
+  const approvalFilter: AnalyticsApprovalFilter = options.approvalFilter ?? "all";
+  const hasBudgetCatalog = Array.isArray(options.budgetDetails);
+
   const frontById = new Map(catalog.fronts.map((front) => [front.ID_Frente, front]));
   const localityById = new Map(catalog.localities.map((locality) => [locality.ID_Localidad, locality]));
   const activityById = new Map(catalog.activities.map((activity) => [activity.ID_Actividad, activity]));
+  const budgetByDetailId = new Map<number, BudgetDetailRecord>(
+    (options.budgetDetails ?? []).map((item) => [item.id_detalle, item])
+  );
 
   // Assign deterministic colors based on all distinct groups in catalog
   const allGroups = Array.from(
@@ -141,10 +255,13 @@ export const computeRecordsAnalytics = (
     colorByGroup.set(grp, GROUP_COLOR_PALETTE[idx % GROUP_COLOR_PALETTE.length]);
   });
 
-  const completedDetailIds = new Set<number>();
+  const recordCountByDetailId = new Map<number, number>();
   for (const rec of records) {
-    if (typeof rec.id_detalle === "number") {
-      completedDetailIds.add(rec.id_detalle);
+    if (typeof rec.id_detalle === "number" && matchesApprovalFilter(rec, approvalFilter)) {
+      recordCountByDetailId.set(
+        rec.id_detalle,
+        (recordCountByDetailId.get(rec.id_detalle) ?? 0) + 1
+      );
     }
   }
 
@@ -177,12 +294,11 @@ export const computeRecordsAnalytics = (
     if (isSup || isEsp) verifiedEitherCount += 1;
   }
 
-  const chartBucketByGroup = new Map<
-    string,
-    { totalIds: Set<number>; completedIds: Set<number> }
-  >();
-  const overallTotalIds = new Set<number>();
-  const overallCompletedIds = new Set<number>();
+  const chartBucketByGroup = new Map<string, { total: number; completed: number }>();
+  const seenChartDetailIds = new Set<number>();
+  const seenOverallDetailIds = new Set<number>();
+  let overallTotal = 0;
+  let overallCompleted = 0;
 
   for (const detail of catalog.details) {
     const locality = localityById.get(detail.ID_Localidad);
@@ -200,60 +316,80 @@ export const computeRecordsAnalytics = (
       activityId: detail.ID_Actividad,
     };
 
+    const recordCount = recordCountByDetailId.get(detail.ID_DetallesActividad) ?? 0;
+    const budget = budgetByDetailId.get(detail.ID_DetallesActividad);
+    const { scheduled, completed } = computeDetailProgress(
+      recordCount,
+      mode,
+      budget,
+      hasBudgetCatalog
+    );
+
+    if (scheduled <= 0) continue;
+
     // Chart slices ignore selectedGroup so sibling slices remain visible (dimmed) when one is selected
-    if (matchesScope(candidate, scope, { ignoreGroup: true })) {
+    if (
+      !seenChartDetailIds.has(detail.ID_DetallesActividad) &&
+      matchesScope(candidate, scope, { ignoreGroup: true })
+    ) {
+      seenChartDetailIds.add(detail.ID_DetallesActividad);
       const groupName = resolveActivityGroup(activity?.Grupo);
       let entry = chartBucketByGroup.get(groupName);
       if (!entry) {
-        entry = { totalIds: new Set<number>(), completedIds: new Set<number>() };
+        entry = { total: 0, completed: 0 };
         chartBucketByGroup.set(groupName, entry);
       }
 
-      entry.totalIds.add(detail.ID_DetallesActividad);
-      if (completedDetailIds.has(detail.ID_DetallesActividad)) {
-        entry.completedIds.add(detail.ID_DetallesActividad);
-      }
+      entry.total += scheduled;
+      entry.completed += completed;
     }
 
     // Overall KPI totals honor the full scope (including selectedGroup)
-    if (matchesScope(candidate, scope)) {
-      overallTotalIds.add(detail.ID_DetallesActividad);
-      if (completedDetailIds.has(detail.ID_DetallesActividad)) {
-        overallCompletedIds.add(detail.ID_DetallesActividad);
-      }
+    if (
+      !seenOverallDetailIds.has(detail.ID_DetallesActividad) &&
+      matchesScope(candidate, scope)
+    ) {
+      seenOverallDetailIds.add(detail.ID_DetallesActividad);
+      overallTotal += scheduled;
+      overallCompleted += completed;
     }
   }
 
+  const normalizeMetric = (val: number) =>
+    mode === "budget" ? Math.round(val * 100) / 100 : val;
+
   const sortedGroupNames = Array.from(chartBucketByGroup.keys()).sort(sortByLabel);
-  const groups: GroupProgressMetric[] = sortedGroupNames.map((groupName, idx) => {
-    const entry = chartBucketByGroup.get(groupName)!;
-    const total = entry.totalIds.size;
-    const completed = Math.min(total, entry.completedIds.size);
-    const pending = Math.max(0, total - completed);
-    const percentage = total > 0 ? Math.min(100, (completed / total) * 100) : 0;
-    const color =
-      colorByGroup.get(groupName) ??
-      GROUP_COLOR_PALETTE[idx % GROUP_COLOR_PALETTE.length];
+  const groups: GroupProgressMetric[] = sortedGroupNames
+    .map((groupName, idx) => {
+      const entry = chartBucketByGroup.get(groupName)!;
+      const total = normalizeMetric(entry.total);
+      const completed = normalizeMetric(Math.min(entry.total, entry.completed));
+      const pending = normalizeMetric(Math.max(0, total - completed));
+      const percentage = total > 0 ? Math.min(100, (completed / total) * 100) : 0;
+      const color =
+        colorByGroup.get(groupName) ??
+        GROUP_COLOR_PALETTE[idx % GROUP_COLOR_PALETTE.length];
 
-    return {
-      group: groupName,
-      completed,
-      total,
-      pending,
-      percentage,
-      color,
-    };
-  });
+      return {
+        group: groupName,
+        completed,
+        total,
+        pending,
+        percentage,
+        color,
+      };
+    })
+    .filter((grp) => grp.total > 0);
 
-  const totalScheduled = overallTotalIds.size;
-  const completedCount = Math.min(totalScheduled, overallCompletedIds.size);
-  const pendingCount = Math.max(0, totalScheduled - completedCount);
+  const totalScheduled = normalizeMetric(overallTotal);
+  const completedCount = normalizeMetric(Math.min(overallTotal, overallCompleted));
+  const pendingCount = normalizeMetric(Math.max(0, totalScheduled - completedCount));
   const overallPercentage =
     totalScheduled > 0 ? Math.min(100, (completedCount / totalScheduled) * 100) : 0;
 
   return {
-    mode: "activities",
-    unitLabel: "actividades",
+    mode,
+    unitLabel: mode === "budget" ? "soles" : hasBudgetCatalog ? "unidades" : "actividades",
     totalScheduled,
     completedCount,
     pendingCount,

@@ -8,7 +8,7 @@ Lista de actividades por cada localidad
 |------|------|-------------|
 | `ID_Actividad` | `int8` | Primary |
 | `ID_Localidad` | `int8` | Primary |
-| `Cantidad` | `float4` |  |
+| `costo_unitario` | `numeric` |  |
 
 ## Table `Actividad_Verificada`
 
@@ -38,6 +38,8 @@ Lista de actividades
 | `ID_TIPO` | `int8` |  Nullable |
 | `Item` | `text` |  Nullable |
 | `Grupo` | `text` |  Nullable |
+| `unidad` | `text` |  Nullable |
+| `tipo_medicion` | `text` |  |
 
 ## Table `Detalle_Perfil`
 
@@ -67,6 +69,7 @@ Actividades de cada localidad en detalle
 | `Longitud` | `float8` |  Nullable |
 | `Nombre_Detalle` | `text` |  |
 | `Subestacion` | `text` |  Nullable |
+| `cantidad` | `numeric` |  |
 
 ## Table `Frentes`
 
@@ -220,6 +223,12 @@ Lista de Proyectos Registrados
 |--------|---------|-------|--------|-------|------------|
 | `Enable read access for all users` | SELECT | authenticated | PERMISSIVE | `true` | — |
 
+### `Actividad/Localidad`
+
+| Policy | Command | Roles | Action | USING | WITH CHECK |
+|--------|---------|-------|--------|-------|------------|
+| `Enable read access for all users` | SELECT | authenticated | PERMISSIVE | `true` | — |
+
 ### `Localidades`
 
 | Policy | Command | Roles | Action | USING | WITH CHECK |
@@ -233,12 +242,6 @@ Lista de Proyectos Registrados
 | `Enable read access for all users` | SELECT | authenticated | PERMISSIVE | `true` | — |
 
 ### `Frentes`
-
-| Policy | Command | Roles | Action | USING | WITH CHECK |
-|--------|---------|-------|--------|-------|------------|
-| `Enable read access for all users` | SELECT | authenticated | PERMISSIVE | `true` | — |
-
-### `Detalles Actividad`
 
 | Policy | Command | Roles | Action | USING | WITH CHECK |
 |--------|---------|-------|--------|-------|------------|
@@ -262,12 +265,6 @@ Lista de Proyectos Registrados
 | `select_own_registro_imagenes` | SELECT | authenticated | PERMISSIVE | `(EXISTS ( SELECT 1    FROM "Registros" r   WHERE ((r."ID_Registros" = "Registro_Imagenes"."ID_Registro") AND (r.user_id = auth.uid()))))` | — |
 | `update_own_registro_imagenes` | UPDATE | authenticated | PERMISSIVE | `(EXISTS ( SELECT 1    FROM "Registros" r   WHERE ((r."ID_Registros" = "Registro_Imagenes"."ID_Registro") AND (r.user_id = auth.uid()))))` | `(EXISTS ( SELECT 1    FROM "Registros" r   WHERE ((r."ID_Registros" = "Registro_Imagenes"."ID_Registro") AND (r.user_id = auth.uid()))))` |
 
-### `Actividad/Localidad`
-
-| Policy | Command | Roles | Action | USING | WITH CHECK |
-|--------|---------|-------|--------|-------|------------|
-| `Enable read access for all users` | SELECT | authenticated | PERMISSIVE | `true` | — |
-
 ### `Detalle_Perfil`
 
 | Policy | Command | Roles | Action | USING | WITH CHECK |
@@ -288,6 +285,12 @@ Lista de Proyectos Registrados
 |--------|---------|-------|--------|-------|------------|
 | `Usuarios pueden unirse a proyectos` | INSERT | authenticated | PERMISSIVE | — | `(user_id = auth.uid())` |
 | `Usuarios pueden ver sus proyectos asignados` | SELECT | authenticated | PERMISSIVE | `(user_id = auth.uid())` | — |
+
+### `Detalles Actividad`
+
+| Policy | Command | Roles | Action | USING | WITH CHECK |
+|--------|---------|-------|--------|-------|------------|
+| `Enable read access for all users` | SELECT | authenticated | PERMISSIVE | `true` | — |
 
 ### `Proyectos`
 

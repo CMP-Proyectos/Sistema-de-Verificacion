@@ -188,6 +188,112 @@ describe("Analítica de avance por Grupo (recordsAnalytics.ts)", () => {
 
     assert.equal(analytics.formatMetricValue(1250, "activities"), "1,250");
     assert.ok(analytics.formatMetricValue(1250.5, "budget").startsWith("S/ "));
+    assert.equal(analytics.formatCompactMetricValue(450, "budget"), "S/ 450");
+    assert.equal(analytics.formatCompactMetricValue(12500, "budget"), "S/ 12.5k");
+    assert.equal(analytics.formatCompactMetricValue(1250000, "budget"), "S/ 1.25M");
+  });
+
+  it("calcula avance financiero por conteo (topeado al 100%), por completitud (km/m3) e ignora cantidad = 0", () => {
+    const budgetDetails = [
+      // Detalle 1001 (Postes): 2 postes a S/ 500 c/u = S/ 1,000. Tiene 2 registros -> 100% (S/ 1,000)
+      {
+        id_detalle: 1001,
+        id_localidad: 100,
+        id_actividad: 501,
+        unidad: "u",
+        tipo_medicion: "conteo",
+        cantidad: 2,
+        costo_unitario: 500,
+        monto_programado: 1000,
+      },
+      // Detalle 1002 (Postes): 4 unidades a S/ 250 c/u = S/ 1,000. Tiene 0 registros -> 0%
+      {
+        id_detalle: 1002,
+        id_localidad: 100,
+        id_actividad: 501,
+        unidad: "u",
+        tipo_medicion: "conteo",
+        cantidad: 4,
+        costo_unitario: 250,
+        monto_programado: 1000,
+      },
+      // Detalle 1003 (Obras Civiles): 1.5 m3 a S/ 100 = S/ 150, tipo completitud. 1 registro -> 100% (S/ 150)
+      {
+        id_detalle: 1003,
+        id_localidad: 100,
+        id_actividad: 500,
+        unidad: "m3",
+        tipo_medicion: "completitud",
+        cantidad: 1.5,
+        costo_unitario: 100,
+        monto_programado: 150,
+      },
+      // Detalle 1004 (Armados): cantidad 0 -> debe ignorarse del presupuesto y grupos
+      {
+        id_detalle: 1004,
+        id_localidad: 101,
+        id_actividad: 502,
+        unidad: "u",
+        tipo_medicion: "conteo",
+        cantidad: 0,
+        costo_unitario: 300,
+        monto_programado: 0,
+      },
+    ];
+
+    // Añadir un 3er registro extra sobre 1001 (excede cantidad=2) para validar tope al 100%
+    const recordsWithExcess = [
+      ...sampleRecords,
+      {
+        ...sampleRecords[0],
+        id_registro: 99,
+        id_verificada: 99,
+        supervisor: 0,
+        especialista: 0,
+      },
+    ];
+
+    const budgetSummary = analytics.computeRecordsAnalytics(
+      catalogFixture,
+      recordsWithExcess,
+      { ...emptyScope, selectedProjectId: 10 },
+      { mode: "budget", budgetDetails }
+    );
+
+    assert.equal(budgetSummary.mode, "budget");
+    assert.equal(budgetSummary.unitLabel, "soles");
+    assert.equal(budgetSummary.totalScheduled, 2150);
+    assert.equal(budgetSummary.completedCount, 1150);
+    assert.equal(budgetSummary.pendingCount, 1000);
+    assert.equal(budgetSummary.groups.length, 2);
+
+    const postes = budgetSummary.groups.find((g) => g.group === "Postes");
+    const obras = budgetSummary.groups.find((g) => g.group === "Obras Civiles");
+    assert.equal(postes?.completed, 1000);
+    assert.equal(postes?.total, 2000);
+    assert.equal(postes?.percentage, 50);
+    assert.equal(obras?.completed, 150);
+    assert.equal(obras?.percentage, 100);
+
+    // En modo físico con budgetDetails: 1001=2u (2 hechas), 1002=4u (0 hechas), 1003=1 tramo (1 hecho) -> 3 / 7
+    const physicalWithQuantities = analytics.computeRecordsAnalytics(
+      catalogFixture,
+      recordsWithExcess,
+      { ...emptyScope, selectedProjectId: 10 },
+      { mode: "activities", budgetDetails }
+    );
+    assert.equal(physicalWithQuantities.unitLabel, "unidades");
+    assert.equal(physicalWithQuantities.totalScheduled, 7);
+    assert.equal(physicalWithQuantities.completedCount, 3);
+
+    // Filtro por aprobación (solo supervisor === 1): 1001 tiene 1 aprobado (50% = S/ 500), 1003 tiene 1 (S/ 150)
+    const supervisorOnly = analytics.computeRecordsAnalytics(
+      catalogFixture,
+      recordsWithExcess,
+      { ...emptyScope, selectedProjectId: 10 },
+      { mode: "budget", budgetDetails, approvalFilter: "supervisor" }
+    );
+    assert.equal(supervisorOnly.completedCount, 650);
   });
 });
 

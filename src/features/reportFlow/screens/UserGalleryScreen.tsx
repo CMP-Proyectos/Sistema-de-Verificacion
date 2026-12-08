@@ -5,6 +5,7 @@ import { resolveFileName } from "../../../services/dataService";
 import type { UseGalleryFlowResult } from "../../../hooks/flow/useGalleryFlow";
 import { FilterSelect } from "../components/FilterSelect";
 import { useRecordsAnalytics } from "../../../hooks/flow/useRecordsAnalytics";
+import type { AnalyticsMetricMode } from "../../../utils/recordsAnalytics";
 import { RecordsKpiCards } from "../components/RecordsKpiCards";
 import { CategoryProgressChart } from "../components/CategoryProgressChart";
 
@@ -56,6 +57,7 @@ export const UserGalleryScreen = ({
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const [selectedDetailFileIndex, setSelectedDetailFileIndex] = useState(0);
   const [isChartExpandedMobile, setIsChartExpandedMobile] = useState(true);
+  const [metricMode, setMetricMode] = useState<AnalyticsMetricMode>("budget");
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
       return window.matchMedia("(min-width: 1024px)").matches;
@@ -101,16 +103,32 @@ export const UserGalleryScreen = ({
     }
   }, [selectedRecordId]);
 
-  const { summary, isLoadingCatalog } = useRecordsAnalytics(records, {
-    selectedProjectId: gallery.selectedProjectId,
-    selectedItem: gallery.selectedItem,
-    selectedFrontId: gallery.selectedFrontId,
-    selectedLocalityId: gallery.selectedLocalityId,
-    selectedSubstation: gallery.selectedSubstation,
-    selectedStructure: gallery.selectedStructure,
-    selectedGroup: gallery.selectedGroup,
-    selectedActivityId: gallery.selectedActivityId,
-  });
+  const {
+    summary,
+    isLoadingCatalog,
+    isLoadingBudget = false,
+    hasBudgetData = false,
+    budgetError = null,
+    reloadBudgetData,
+  } = useRecordsAnalytics(
+    records,
+    {
+      selectedProjectId: gallery.selectedProjectId,
+      selectedItem: gallery.selectedItem,
+      selectedFrontId: gallery.selectedFrontId,
+      selectedLocalityId: gallery.selectedLocalityId,
+      selectedSubstation: gallery.selectedSubstation,
+      selectedStructure: gallery.selectedStructure,
+      selectedGroup: gallery.selectedGroup,
+      selectedActivityId: gallery.selectedActivityId,
+    },
+    {
+      mode: metricMode,
+    }
+  );
+
+  const isLoadingMetrics =
+    isLoadingCatalog || (metricMode === "budget" && isLoadingBudget && !hasBudgetData);
 
   const filteredRecords = gallery.filteredRecords;
 
@@ -873,7 +891,10 @@ export const UserGalleryScreen = ({
             <RecordsKpiCards
               summary={summary}
               scopeLabel={scopeLabel}
-              isLoading={isLoadingCatalog}
+              isLoading={isLoadingMetrics}
+              onModeChange={setMetricMode}
+              budgetWarning={metricMode === "budget" ? budgetError : null}
+              onRetryBudget={reloadBudgetData}
             />
 
             {!isDesktop && (
@@ -901,7 +922,8 @@ export const UserGalleryScreen = ({
                 completedCount={summary.completedCount}
                 selectedGroup={gallery.selectedGroup}
                 onSelectGroup={gallery.setSelectedGroup}
-                isLoading={isLoadingCatalog}
+                isLoading={isLoadingMetrics}
+                mode={summary.mode}
               />
             )}
           </div>

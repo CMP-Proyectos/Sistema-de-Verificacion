@@ -2,6 +2,7 @@ import React from "react";
 import { styles } from "../../../theme/styles";
 import {
   formatMetricValue,
+  type AnalyticsMetricMode,
   type RecordsDashboardSummary,
 } from "../../../utils/recordsAnalytics";
 
@@ -9,6 +10,9 @@ interface Props {
   summary: RecordsDashboardSummary;
   scopeLabel: string;
   isLoading?: boolean;
+  onModeChange?: (mode: AnalyticsMetricMode) => void;
+  budgetWarning?: string | null;
+  onRetryBudget?: () => void;
 }
 
 const kpiCardStyle: React.CSSProperties = {
@@ -35,6 +39,7 @@ const kpiValueStyle: React.CSSProperties = {
   fontWeight: "800",
   color: "#0F172A",
   lineHeight: "1.15",
+  wordBreak: "break-word",
 };
 
 const kpiSubtitleStyle: React.CSSProperties = {
@@ -47,9 +52,13 @@ export const RecordsKpiCards = ({
   summary,
   scopeLabel,
   isLoading = false,
+  onModeChange,
+  budgetWarning = null,
+  onRetryBudget,
 }: Props) => {
   const clampedPct = Math.max(0, Math.min(100, summary.overallPercentage));
   const progressColor = clampedPct >= 100 ? "#10B981" : "#003366";
+  const isBudgetMode = summary.mode === "budget";
 
   return (
     <div
@@ -71,32 +80,127 @@ export const RecordsKpiCards = ({
           marginBottom: "14px",
         }}
       >
-        <h3 style={{ ...styles.subheading, margin: 0, fontSize: "15px", fontWeight: "700" }}>
-          Resumen de Avance
-        </h3>
-        <span
-          style={{
-            fontSize: "11px",
-            fontWeight: "700",
-            color: "#003366",
-            backgroundColor: "#EFF6FF",
-            border: "1px solid #BFDBFE",
-            borderRadius: "999px",
-            padding: "4px 10px",
-            maxWidth: "100%",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-          title={scopeLabel}
-        >
-          {scopeLabel}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", minWidth: 0 }}>
+          <h3 style={{ ...styles.subheading, margin: 0, fontSize: "15px", fontWeight: "700" }}>
+            Resumen de Avance
+          </h3>
+          <span
+            style={{
+              fontSize: "11px",
+              fontWeight: "700",
+              color: "#003366",
+              backgroundColor: "#EFF6FF",
+              border: "1px solid #BFDBFE",
+              borderRadius: "999px",
+              padding: "4px 10px",
+              maxWidth: "100%",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={scopeLabel}
+          >
+            {scopeLabel}
+          </span>
+        </div>
+
+        {onModeChange && (
+          <div
+            role="group"
+            aria-label="Modo de avance"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              backgroundColor: "#F1F5F9",
+              border: "1px solid #CBD5E1",
+              borderRadius: "999px",
+              padding: "2px",
+              gap: "2px",
+            }}
+          >
+            <button
+              type="button"
+              aria-pressed={isBudgetMode}
+              onClick={() => onModeChange("budget")}
+              style={{
+                border: "none",
+                borderRadius: "999px",
+                padding: "4px 10px",
+                fontSize: "11px",
+                fontWeight: "700",
+                cursor: "pointer",
+                backgroundColor: isBudgetMode ? "#003366" : "transparent",
+                color: isBudgetMode ? "#FFFFFF" : "#475569",
+                transition: "all 0.15s ease",
+              }}
+            >
+              Financiero (S/)
+            </button>
+            <button
+              type="button"
+              aria-pressed={!isBudgetMode}
+              onClick={() => onModeChange("activities")}
+              style={{
+                border: "none",
+                borderRadius: "999px",
+                padding: "4px 10px",
+                fontSize: "11px",
+                fontWeight: "700",
+                cursor: "pointer",
+                backgroundColor: !isBudgetMode ? "#003366" : "transparent",
+                color: !isBudgetMode ? "#FFFFFF" : "#475569",
+                transition: "all 0.15s ease",
+              }}
+            >
+              Físico
+            </button>
+          </div>
+        )}
       </div>
+
+      {budgetWarning && isBudgetMode && !isLoading && (
+        <div
+          role="status"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "8px",
+            flexWrap: "wrap",
+            backgroundColor: "#FFFBEB",
+            border: "1px solid #FDE68A",
+            borderRadius: "10px",
+            padding: "8px 12px",
+            marginBottom: "12px",
+            fontSize: "12px",
+            color: "#92400E",
+          }}
+        >
+          <span>{budgetWarning}</span>
+          {onRetryBudget && (
+            <button
+              type="button"
+              onClick={onRetryBudget}
+              style={{
+                border: "1px solid #F59E0B",
+                backgroundColor: "#FFFFFF",
+                color: "#92400E",
+                borderRadius: "8px",
+                padding: "3px 10px",
+                fontSize: "11px",
+                fontWeight: "700",
+                cursor: "pointer",
+              }}
+            >
+              Reintentar
+            </button>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div style={{ padding: "18px 0", textAlign: "center", color: "#64748B", fontSize: "13px" }}>
-          Calculando indicadores...
+          {isBudgetMode ? "Cargando presupuesto e indicadores..." : "Calculando indicadores..."}
         </div>
       ) : (
         <div
@@ -106,9 +210,11 @@ export const RecordsKpiCards = ({
             gap: "10px",
           }}
         >
-          {/* 1. Avance General */}
+          {/* 1. Avance General / Financiero */}
           <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>Avance General</span>
+            <span style={kpiTitleStyle}>
+              {isBudgetMode ? "Avance Financiero" : "Avance General"}
+            </span>
             <span style={{ ...kpiValueStyle, color: progressColor }}>
               {summary.overallPercentage.toFixed(1)}%
             </span>
@@ -134,26 +240,47 @@ export const RecordsKpiCards = ({
             </div>
           </div>
 
-          {/* 2. Completadas */}
+          {/* 2. Ejecutado / Completadas */}
           <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>Completadas</span>
-            <span style={kpiValueStyle}>
-              {formatMetricValue(summary.completedCount, summary.mode)}
-              <span style={{ fontSize: "13px", fontWeight: "600", color: "#64748B" }}>
-                {" "}
-                / {formatMetricValue(summary.totalScheduled, summary.mode)}
-              </span>
-            </span>
-            <span style={kpiSubtitleStyle}>{summary.unitLabel} ejecutadas</span>
+            <span style={kpiTitleStyle}>{isBudgetMode ? "Ejecutado" : "Completadas"}</span>
+            {isBudgetMode ? (
+              <>
+                <span style={{ ...kpiValueStyle, fontSize: "16px" }}>
+                  {formatMetricValue(summary.completedCount, "budget")}
+                </span>
+                <span style={kpiSubtitleStyle}>
+                  de {formatMetricValue(summary.totalScheduled, "budget")}
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={kpiValueStyle}>
+                  {formatMetricValue(summary.completedCount, "activities")}
+                  <span style={{ fontSize: "13px", fontWeight: "600", color: "#64748B" }}>
+                    {" "}
+                    / {formatMetricValue(summary.totalScheduled, "activities")}
+                  </span>
+                </span>
+                <span style={kpiSubtitleStyle}>{summary.unitLabel} ejecutadas</span>
+              </>
+            )}
           </div>
 
-          {/* 3. Pendientes */}
+          {/* 3. Saldo Pendiente / Pendientes */}
           <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>Pendientes</span>
-            <span style={{ ...kpiValueStyle, color: summary.pendingCount > 0 ? "#D97706" : "#10B981" }}>
+            <span style={kpiTitleStyle}>{isBudgetMode ? "Saldo Pendiente" : "Pendientes"}</span>
+            <span
+              style={{
+                ...kpiValueStyle,
+                fontSize: isBudgetMode ? "16px" : "20px",
+                color: summary.pendingCount > 0 ? "#D97706" : "#10B981",
+              }}
+            >
               {formatMetricValue(summary.pendingCount, summary.mode)}
             </span>
-            <span style={kpiSubtitleStyle}>por ejecutar</span>
+            <span style={kpiSubtitleStyle}>
+              {isBudgetMode ? "por ejecutar" : "por ejecutar"}
+            </span>
           </div>
 
           {/* 4. Calidad (Sup / Esp) */}

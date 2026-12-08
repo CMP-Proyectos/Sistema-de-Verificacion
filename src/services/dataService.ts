@@ -48,6 +48,19 @@ export type ActivityRecord = {
   Categoria: string | null;
 };
 
+export type BudgetMeasurementType = "conteo" | "completitud";
+
+export type BudgetDetailRecord = {
+  id_detalle: number;
+  id_localidad: number;
+  id_actividad: number;
+  unidad: string | null;
+  tipo_medicion: BudgetMeasurementType;
+  cantidad: number;
+  costo_unitario: number;
+  monto_programado: number;
+};
+
 export type MapRecordSource = "mine" | "global";
 
 export type MapRecord = UserRecord & {
@@ -370,7 +383,117 @@ export const getActivitiesByIds = (activityIds: number[]) => {
   );
 };
 
+const BUDGET_LOCALITY_CHUNK_SIZE = 8;
+const BUDGET_CONCURRENCY = 4;
+
+let budgetDetailsCacheKey: string | null = null;
+let budgetDetailsCacheData: BudgetDetailRecord[] | null = null;
+let budgetDetailsInFlightKey: string | null = null;
+let budgetDetailsInFlightPromise: Promise<BudgetDetailRecord[]> | null = null;
+
+export const clearBudgetDetailsMemoryCache = () => {
+  budgetDetailsCacheKey = null;
+  budgetDetailsCacheData = null;
+  budgetDetailsInFlightKey = null;
+  budgetDetailsInFlightPromise = null;
+};
+
+const normalizeBudgetDetailRow = (row: Record<string, unknown>): BudgetDetailRecord | null => {
+  const idDetalle = toNullableNumber(row.id_detalle);
+  const idLocalidad = toNullableNumber(row.id_localidad);
+  const idActividad = toNullableNumber(row.id_actividad);
+  if (idDetalle === null || idLocalidad === null || idActividad === null) {
+    return null;
+  }
+
+  const cantidad = Math.max(0, toNullableNumber(row.cantidad) ?? 0);
+  const costoUnitario = Math.max(0, toNullableNumber(row.costo_unitario) ?? 0);
+  const rawMonto = toNullableNumber(row.monto_programado);
+  const montoProgramado =
+    rawMonto !== null && rawMonto >= 0 ? rawMonto : Math.round(cantidad * costoUnitario * 100) / 100;
+  const rawTipo = toNullableString(row.tipo_medicion)?.toLowerCase();
+  const tipoMedicion: BudgetMeasurementType =
+    rawTipo === "completitud" ? "completitud" : "conteo";
+
+  return {
+    id_detalle: idDetalle,
+    id_localidad: idLocalidad,
+    id_actividad: idActividad,
+    unidad: toNullableString(row.unidad),
+    tipo_medicion: tipoMedicion,
+    cantidad,
+    costo_unitario: costoUnitario,
+    monto_programado: montoProgramado,
+  };
+};
+
+export const fetchBudgetDetailsByLocalityIds = async (
+  localityIds: number[],
+  options: { forceRefresh?: boolean } = {}
+): Promise<BudgetDetailRecord[]> => {
+  const uniqueIds = uniqueNumbers(localityIds).sort((a, b) => a - b);
+  if (uniqueIds.length === 0) return [];
+
+  const cacheKey = uniqueIds.join(",");
+  if (!options.forceRefresh && budgetDetailsCacheKey === cacheKey && budgetDetailsCacheData) {
+    return budgetDetailsCacheData;
+  }
+
+  if (!options.forceRefresh && budgetDetailsInFlightKey === cacheKey && budgetDetailsInFlightPromise) {
+    return budgetDetailsInFlightPromise;
+  }
+
+  const loader = (async () => {
+    const chunks = chunkArray(uniqueIds, BUDGET_LOCALITY_CHUNK_SIZE);
+    const allRows: BudgetDetailRecord[] = [];
+
+    for (let i = 0; i < chunks.length; i += BUDGET_CONCURRENCY) {
+      const wave = chunks.slice(i, i + BUDGET_CONCURRENCY);
+      const waveResults = await Promise.all(
+        wave.map((chunk) =>
+          fetchCatalog<Record<string, unknown>>(
+            "vista_presupuesto_detalles",
+            "id_detalle, id_localidad, id_actividad, unidad, tipo_medicion, cantidad, costo_unitario, monto_programado",
+            "id_detalle",
+            (query) => query.in("id_localidad", chunk).gt("cantidad", 0)
+          )
+        )
+      );
+
+      for (const rows of waveResults) {
+        for (const rawRow of rows) {
+          const normalized = normalizeBudgetDetailRow(rawRow);
+          if (normalized) {
+            allRows.push(normalized);
+          }
+        }
+      }
+    }
+
+    budgetDetailsCacheKey = cacheKey;
+    budgetDetailsCacheData = allRows;
+    console.info("[ANALYTICS] Vista vista_presupuesto_detalles cargada en memoria", {
+      localities: uniqueIds.length,
+      budgetDetails: allRows.length,
+    });
+    return allRows;
+  })();
+
+  budgetDetailsInFlightKey = cacheKey;
+  budgetDetailsInFlightPromise = loader;
+
+  try {
+    return await loader;
+  } finally {
+    if (budgetDetailsInFlightPromise === loader) {
+      budgetDetailsInFlightKey = null;
+      budgetDetailsInFlightPromise = null;
+    }
+  }
+};
+
 export const clearCatalogCache = async () => {
+  clearBudgetDetailsMemoryCache();
   await Promise.all([
     db.catalog_projects.clear(),
     db.catalog_fronts.clear(),
@@ -413,13 +536,8 @@ export const createCheckedActivity = async (payload: {
     .single();
 
   if (insertError) throw insertError;
-  const { data: validacion } = await supabase.rpc("check_metrado_status", { p_detalle_id: payload.ID_DetallesActividad });
 
-  return {
-    ...checked,
-    excedido: validacion?.excedido || false,
-    acumulado: validacion?.total || 0,
-  };
+  return checked;
 };
 
 export const createRegistro = async (payload: CreateRegistroPayload) => {

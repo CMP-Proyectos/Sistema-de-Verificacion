@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 import { styles } from "../../../theme/styles";
-import type { GroupProgressMetric } from "../../../utils/recordsAnalytics";
+import {
+  formatCompactMetricValue,
+  formatMetricValue,
+  type AnalyticsMetricMode,
+  type GroupProgressMetric,
+} from "../../../utils/recordsAnalytics";
 import { normalizeText } from "../../../utils/text";
 
 interface Props {
@@ -11,6 +16,7 @@ interface Props {
   selectedGroup: string | null;
   onSelectGroup: (group: string | null) => void;
   isLoading?: boolean;
+  mode?: AnalyticsMetricMode;
 }
 
 const SVG_SIZE = 320;
@@ -67,8 +73,10 @@ export const CategoryProgressChart = ({
   selectedGroup,
   onSelectGroup,
   isLoading = false,
+  mode = "activities",
 }: Props) => {
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
+  const isBudgetMode = mode === "budget";
 
   const normalizedSelected = selectedGroup ? normalizeText(selectedGroup) : null;
   const normalizedHovered = hoveredGroup ? normalizeText(hoveredGroup) : null;
@@ -78,15 +86,34 @@ export const CategoryProgressChart = ({
     ? groups.find((grp) => normalizeText(grp.group) === activeGroupName) ?? null
     : null;
 
-  const centerTitle = activeGroupMetric
-    ? `${activeGroupMetric.percentage.toFixed(0)}%`
-    : `${overallPercentage.toFixed(0)}%`;
+  const activePct = activeGroupMetric ? activeGroupMetric.percentage : overallPercentage;
+  const activeCompleted = activeGroupMetric ? activeGroupMetric.completed : completedCount;
+  const activeTotal = activeGroupMetric ? activeGroupMetric.total : totalScheduled;
 
-  const centerSubtitle = activeGroupMetric
-    ? `${activeGroupMetric.completed}/${activeGroupMetric.total}`
-    : `${completedCount}/${totalScheduled}`;
+  const formatHubPercentage = (pct: number) =>
+    pct > 0 && pct < 10 ? `${pct.toFixed(1)}%` : `${pct.toFixed(0)}%`;
 
-  const centerCaption = activeGroupMetric ? activeGroupMetric.group : "Avance total";
+  const centerTitle = formatHubPercentage(activePct);
+
+  const centerSubtitle = isBudgetMode
+    ? formatCompactMetricValue(activeCompleted, "budget")
+    : `${Math.round(activeCompleted)}/${Math.round(activeTotal)}`;
+
+  const centerCaption = activeGroupMetric
+    ? activeGroupMetric.group
+    : isBudgetMode
+      ? "Avance financiero total"
+      : "Avance total";
+
+  const formatSliceTooltip = (grp: GroupProgressMetric) =>
+    isBudgetMode
+      ? `${grp.group}: ${formatMetricValue(grp.completed, "budget")} / ${formatMetricValue(grp.total, "budget")} (${grp.percentage.toFixed(1)}%)`
+      : `${grp.group}: ${Math.round(grp.completed)} / ${Math.round(grp.total)} completadas (${grp.percentage.toFixed(1)}%)`;
+
+  const formatLegendStats = (grp: GroupProgressMetric) =>
+    isBudgetMode
+      ? `${formatCompactMetricValue(grp.completed, "budget")} / ${formatCompactMetricValue(grp.total, "budget")} (${grp.percentage.toFixed(1)}%)`
+      : `${Math.round(grp.completed)}/${Math.round(grp.total)} (${grp.percentage.toFixed(0)}%)`;
 
   const referencePercentages = [25, 50, 75, 100];
   const sliceCount = groups.length;
@@ -199,7 +226,7 @@ export const CategoryProgressChart = ({
                         }
                       }}
                     >
-                      <title>{`${grp.group}: ${grp.completed} / ${grp.total} completadas (${grp.percentage.toFixed(1)}%)`}</title>
+                      <title>{formatSliceTooltip(grp)}</title>
                       <circle
                         cx={CX}
                         cy={CY}
@@ -266,7 +293,7 @@ export const CategoryProgressChart = ({
                         }
                       }}
                     >
-                      <title>{`${grp.group}: ${grp.completed} / ${grp.total} completadas (${grp.percentage.toFixed(1)}%)`}</title>
+                      <title>{formatSliceTooltip(grp)}</title>
                       <path
                         d={bgPath}
                         fill={grp.color}
@@ -318,8 +345,15 @@ export const CategoryProgressChart = ({
               minHeight: "18px",
             }}
           >
-            {centerCaption}
-            {activeGroupMetric ? ` · ${activeGroupMetric.percentage.toFixed(1)}%` : ""}
+            <div>
+              {centerCaption}
+              {activeGroupMetric ? ` · ${activeGroupMetric.percentage.toFixed(1)}%` : ""}
+            </div>
+            {isBudgetMode && (
+              <div style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", marginTop: "2px" }}>
+                {formatMetricValue(activeCompleted, "budget")} / {formatMetricValue(activeTotal, "budget")}
+              </div>
+            )}
           </div>
 
           {/* Interactive group legend with mini progress bars */}
@@ -387,8 +421,9 @@ export const CategoryProgressChart = ({
                         color: "#475569",
                         flexShrink: 0,
                       }}
+                      title={formatSliceTooltip(grp)}
                     >
-                      {grp.completed}/{grp.total} ({grp.percentage.toFixed(0)}%)
+                      {formatLegendStats(grp)}
                     </span>
                   </div>
 
