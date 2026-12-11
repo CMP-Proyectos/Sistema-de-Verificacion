@@ -203,97 +203,119 @@ export const RecordsKpiCards = ({
           {isBudgetMode ? "Cargando presupuesto e indicadores..." : "Calculando indicadores..."}
         </div>
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))",
-            gap: "10px",
-          }}
-        >
-          {/* 1. Avance General / Financiero */}
-          <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>
-              {isBudgetMode ? "Avance Financiero" : "Avance General"}
-            </span>
-            <span style={{ ...kpiValueStyle, color: progressColor }}>
-              {summary.overallPercentage.toFixed(1)}%
-            </span>
+        <>
+          {isBudgetMode && (
             <div
               style={{
-                width: "100%",
-                height: "6px",
-                backgroundColor: "#E2E8F0",
-                borderRadius: "999px",
-                overflow: "hidden",
-                marginTop: "2px",
+                ...kpiCardStyle,
+                backgroundColor: "#EFF6FF",
+                border: "1px solid #BFDBFE",
+                marginBottom: "10px",
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "8px",
               }}
             >
+              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                <span style={{ ...kpiTitleStyle, color: "#1E3A8A" }}>Replanteo S/.</span>
+                <span style={kpiSubtitleStyle}>Presupuesto total programado</span>
+              </div>
+              <span style={{ ...kpiValueStyle, fontSize: "22px", color: "#003366" }}>
+                {formatMetricValue(summary.totalScheduled, "budget")}
+              </span>
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))",
+              gap: "10px",
+            }}
+          >
+            {/* 1. Avance General / Financiero */}
+            <div style={kpiCardStyle}>
+              <span style={kpiTitleStyle}>
+                {isBudgetMode ? "Avance Financiero" : "Avance General"}
+              </span>
+              <span style={{ ...kpiValueStyle, color: progressColor }}>
+                {summary.overallPercentage.toFixed(1)}%
+              </span>
               <div
                 style={{
-                  width: `${clampedPct}%`,
-                  height: "100%",
-                  backgroundColor: progressColor,
+                  width: "100%",
+                  height: "6px",
+                  backgroundColor: "#E2E8F0",
                   borderRadius: "999px",
-                  transition: "width 0.25s ease",
+                  overflow: "hidden",
+                  marginTop: "2px",
                 }}
-              />
+              >
+                <div
+                  style={{
+                    width: `${clampedPct}%`,
+                    height: "100%",
+                    backgroundColor: progressColor,
+                    borderRadius: "999px",
+                    transition: "width 0.25s ease",
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* 2. Ejecutado / Completadas */}
+            <div style={kpiCardStyle}>
+              <span style={kpiTitleStyle}>{isBudgetMode ? "Ejecutado" : "Completadas"}</span>
+              {isBudgetMode ? (
+                <>
+                  <span style={{ ...kpiValueStyle, fontSize: "16px" }}>
+                    {formatMetricValue(summary.completedCount, "budget")}
+                  </span>
+                  <span style={kpiSubtitleStyle}>acumulado ejecutado</span>
+                </>
+              ) : (
+                <>
+                  <span style={kpiValueStyle}>
+                    {formatMetricValue(summary.completedCount, "activities")}
+                    <span style={{ fontSize: "13px", fontWeight: "600", color: "#64748B" }}>
+                      {" "}
+                      / {formatMetricValue(summary.totalScheduled, "activities")}
+                    </span>
+                  </span>
+                  <span style={kpiSubtitleStyle}>{summary.unitLabel} ejecutadas</span>
+                </>
+              )}
+            </div>
+
+            {/* 3. Saldo Pendiente / Pendientes */}
+            <div style={kpiCardStyle}>
+              <span style={kpiTitleStyle}>{isBudgetMode ? "Saldo Pendiente" : "Pendientes"}</span>
+              <span
+                style={{
+                  ...kpiValueStyle,
+                  fontSize: isBudgetMode ? "16px" : "20px",
+                  color: summary.pendingCount > 0 ? "#D97706" : "#10B981",
+                }}
+              >
+                {formatMetricValue(summary.pendingCount, summary.mode)}
+              </span>
+              <span style={kpiSubtitleStyle}>por ejecutar</span>
+            </div>
+
+            {/* 4. Calidad (Sup / Esp) */}
+            <div style={kpiCardStyle}>
+              <span style={kpiTitleStyle}>Calidad (Sup / Esp)</span>
+              <span style={{ ...kpiValueStyle, color: "#0284C7" }}>
+                {summary.verifiedEitherCount}
+              </span>
+              <span style={kpiSubtitleStyle}>
+                Sup: {summary.verifiedSupervisorCount} · Esp: {summary.verifiedSpecialistCount}
+              </span>
             </div>
           </div>
-
-          {/* 2. Ejecutado / Completadas */}
-          <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>{isBudgetMode ? "Ejecutado" : "Completadas"}</span>
-            {isBudgetMode ? (
-              <>
-                <span style={{ ...kpiValueStyle, fontSize: "16px" }}>
-                  {formatMetricValue(summary.completedCount, "budget")}
-                </span>
-                <span style={kpiSubtitleStyle}>
-                  de {formatMetricValue(summary.totalScheduled, "budget")}
-                </span>
-              </>
-            ) : (
-              <>
-                <span style={kpiValueStyle}>
-                  {formatMetricValue(summary.completedCount, "activities")}
-                  <span style={{ fontSize: "13px", fontWeight: "600", color: "#64748B" }}>
-                    {" "}
-                    / {formatMetricValue(summary.totalScheduled, "activities")}
-                  </span>
-                </span>
-                <span style={kpiSubtitleStyle}>{summary.unitLabel} ejecutadas</span>
-              </>
-            )}
-          </div>
-
-          {/* 3. Saldo Pendiente / Pendientes */}
-          <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>{isBudgetMode ? "Saldo Pendiente" : "Pendientes"}</span>
-            <span
-              style={{
-                ...kpiValueStyle,
-                fontSize: isBudgetMode ? "16px" : "20px",
-                color: summary.pendingCount > 0 ? "#D97706" : "#10B981",
-              }}
-            >
-              {formatMetricValue(summary.pendingCount, summary.mode)}
-            </span>
-            <span style={kpiSubtitleStyle}>
-              {isBudgetMode ? "por ejecutar" : "por ejecutar"}
-            </span>
-          </div>
-
-          {/* 4. Calidad (Sup / Esp) */}
-          <div style={kpiCardStyle}>
-            <span style={kpiTitleStyle}>Calidad (Sup / Esp)</span>
-            <span style={{ ...kpiValueStyle, color: "#0284C7" }}>
-              {summary.verifiedEitherCount}
-            </span>
-            <span style={kpiSubtitleStyle}>
-              Sup: {summary.verifiedSupervisorCount} · Esp: {summary.verifiedSpecialistCount}
-            </span>
-          </div>
-        </div>
+        </>
       )}
     </div>
   );

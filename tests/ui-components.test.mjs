@@ -291,10 +291,12 @@ describe("Tablero KPI, Gráfico por Grupo y Explorador Drive (SSR)", () => {
     assert.ok(
       budgetKpiHtml.includes("Financiero (S/)") &&
         budgetKpiHtml.includes("Físico") &&
+        budgetKpiHtml.includes("Replanteo S/.") &&
         budgetKpiHtml.includes("Avance Financiero") &&
         budgetKpiHtml.includes("Saldo Pendiente") &&
         budgetKpiHtml.includes("S/ ") &&
-        budgetKpiHtml.includes("Reintentar")
+        budgetKpiHtml.includes("Reintentar") &&
+        !budgetKpiHtml.includes("de S/")
     );
 
     const budgetChartHtml = renderToStaticMarkup(
